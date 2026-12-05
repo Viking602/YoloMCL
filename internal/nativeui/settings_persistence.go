@@ -28,7 +28,7 @@ func (a *App) saveSettingsDraft(notice string) {
 	if a.service == nil {
 		return
 	}
-	draft := a.settings
+	draft := a.settings.Clone()
 	epoch := a.selectionEpoch.Load()
 	revision := a.settingsRevision.Add(1)
 	a.bgWG.Add(1)

@@ -135,16 +135,16 @@ func (a *App) seedMapCaveOverlay(c *ui.Context, v *seedMapView, w, h, units floa
 // seedMapCaveBadge explains the overlay: carvers are seed-exact, noise caves
 // (cheese, spaghetti, noodle) and aquifer flooding are not drawn.
 func (a *App) seedMapCaveBadge(c *ui.Context, v *seedMapView, s float32, drawn bool) {
-	ui.Box(c.Key("seedmap-caves-badge")).Absolute().Top(10*s).Left(10*s).Padding(8*s, 8*s).Radius(radiusChip*s).Background(panel.Alpha(.94)).Border(1, accent.Alpha(.3)).Children(func() {
+	ui.Box(c.Key("seedmap-caves-badge")).Absolute().Top(10*s).Left(10*s).Padding(8*s, 8*s).Radius(radiusBadge).Background(panel.Alpha(.94)).Border(1, accent.Alpha(.3)).Children(func() {
 		ui.Column(c).Gap(4 * s).Children(func() {
 			ui.Row(c).Gap(8 * s).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, a.L("seedmap.caves.title")+"  Y "+strconv.Itoa(v.viewport.Y)).FontSize(typeCaption * s).Bold().TextColor(ink).NoWrap()
-				ui.Box(c).Width(10 * s).Height(10 * s).Radius(radiusMin * s).Background(accent)
+				ui.Box(c).Width(10 * s).Height(10 * s).Radius(radiusMin).Background(accent)
 				ui.Text(c, a.L("seedmap.caves.cave")).FontSize(typeCaption * s).TextColor(ink).NoWrap()
-				ui.Box(c).Width(10 * s).Height(10 * s).Radius(radiusMin * s).Background(accentViolet)
+				ui.Box(c).Width(10 * s).Height(10 * s).Radius(radiusMin).Background(accentViolet)
 				ui.Text(c, a.L("seedmap.caves.canyon")).FontSize(typeCaption * s).TextColor(ink).NoWrap()
 				if v.viewport.Y <= worldgen.CarverLavaY {
-					ui.Box(c).Width(10 * s).Height(10 * s).Radius(radiusMin * s).Background(warning)
+					ui.Box(c).Width(10 * s).Height(10 * s).Radius(radiusMin).Background(warning)
 					ui.Text(c, a.L("seedmap.caves.lava")).FontSize(typeCaption * s).TextColor(warningInk).NoWrap()
 				}
 			})

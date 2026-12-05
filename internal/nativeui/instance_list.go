@@ -3,6 +3,7 @@ package nativeui
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/egoist/mygo/ui"
 
@@ -12,61 +13,115 @@ import (
 type instanceListRow struct {
 	key, heading string
 	count        int
-	version      launcher.VersionSummary
+	version      *launcher.VersionSummary
 }
 
-// Keep only the active directory's derived list. Compare values rather than
-// snapshot pointers: polling replaces snapshots, while renames may edit them
-// in place. Selection and scrolling do not change the list's contents.
+type instanceListEntry struct {
+	version             *launcher.VersionSummary
+	key, loader, search string
+}
+
+// Keep one directory. Compare values, not snapshot pointers: polling replaces
+// snapshots and versions can be renamed in place. A filter change only selects
+// rows from this inventory; it doesn't rename or regroup every pack.
 type instanceListData struct {
-	rootID, language, filter, loader                   string
+	rootID, language                                   string
 	packName, packVersion, packGame, packLoaderVersion string
 	versions                                           []launcher.VersionSummary
 	names                                              map[string]versionName
+	groups                                             [2][]instanceListEntry // packs, then vanilla
+	loaders                                            map[string]bool
+	loaderOptions                                      []string
+	filter, loader                                     string
 	rows                                               []instanceListRow
 }
 
-func (a *App) instanceListItems(r *launcher.Instance) ([]instanceListRow, map[string]versionName) {
+func (a *App) instanceInventory(r *launcher.Instance) *instanceListData {
+	prev := &a.instListData
 	if r == nil {
-		a.instListData = instanceListData{}
-		return nil, nil
+		*prev = instanceListData{}
+		return prev
 	}
-	next := instanceListData{rootID: r.ID, language: a.lang(), filter: a.instFilter, loader: a.instLoader}
+	next := instanceListData{rootID: r.ID, language: a.lang()}
 	if p := r.Pack; p != nil {
 		next.packName, next.packVersion, next.packGame, next.packLoaderVersion = p.Name, p.Version, p.GameVersion, p.LoaderVersion
 	}
-	prev := &a.instListData
-	if prev.names != nil && prev.rootID == next.rootID && prev.language == next.language && prev.filter == next.filter && prev.loader == next.loader &&
+	if prev.names != nil && prev.rootID == next.rootID && prev.language == next.language &&
 		prev.packName == next.packName && prev.packVersion == next.packVersion && prev.packGame == next.packGame && prev.packLoaderVersion == next.packLoaderVersion &&
 		slices.Equal(prev.versions, r.Versions) {
-		return prev.rows, prev.names
+		return prev
 	}
 	next.versions = slices.Clone(r.Versions)
 	next.names = a.instanceNames(*r)
-	next.rows = make([]instanceListRow, 0, len(r.Versions)+2)
-	for _, group := range a.instGroups(*r, next.names) {
-		if len(group.items) == 0 {
-			continue
+	next.loaders = make(map[string]bool)
+	for i := range next.versions {
+		v := &next.versions[i]
+		loader := loaderKey(v.Loader)
+		next.loaders[loader] = true
+		group := 0
+		if loader == "vanilla" {
+			group = 1
 		}
-		next.rows = append(next.rows, instanceListRow{key: r.ID + "/group/" + group.key, heading: group.title, count: len(group.items)})
-		for _, version := range group.items {
-			next.rows = append(next.rows, instanceListRow{key: r.ID + "/version/" + version.ID, version: version})
+		next.groups[group] = append(next.groups[group], instanceListEntry{version: v, key: r.ID + "/version/" + v.ID, loader: loader})
+	}
+	next.loaderOptions = []string{""} // all loaders
+	for _, k := range [...]string{"fabric", "forge", "neoforge", "quilt", "horizon", "vanilla"} {
+		if next.loaders[k] {
+			next.loaderOptions = append(next.loaderOptions, k)
 		}
 	}
-	a.instListData = next
-	return next.rows, next.names
+	*prev = next
+	return prev
+}
+
+func (d *instanceListData) filteredRows(a *App) []instanceListRow {
+	filter := strings.TrimSpace(a.instFilter)
+	if d.names == nil || d.rows != nil && d.filter == filter && d.loader == a.instLoader {
+		return d.rows
+	}
+	query := strings.ToLower(filter)
+	rows := make([]instanceListRow, 0, len(d.versions)+2)
+	for g, entries := range d.groups {
+		header := len(rows)
+		for i := range entries {
+			e := &entries[i]
+			if a.instLoader != "" && e.loader != a.instLoader {
+				continue
+			}
+			if query != "" {
+				if e.search == "" {
+					n := d.names[e.version.ID]
+					e.search = strings.ToLower(n.Title + " " + n.Sub + " " + e.version.ID + " " + e.version.Minecraft)
+				}
+				if !strings.Contains(e.search, query) {
+					continue
+				}
+			}
+			if len(rows) == header {
+				key, title := "packs", a.L("instance_rail.modpacks")
+				if g == 1 {
+					key, title = "vanilla", a.tr().LoaderVanilla
+				}
+				rows = append(rows, instanceListRow{key: d.rootID + "/group/" + key, heading: title})
+			}
+			rows = append(rows, instanceListRow{key: e.key, version: e.version})
+			rows[header].count++
+		}
+	}
+	d.filter, d.loader, d.rows = filter, a.instLoader, rows
+	return rows
 }
 
 // MyGo's public List builds only the visible rows and two neighbours. Besides
 // avoiding text layout for every installed pack, this prevents offscreen rows
 // from starting icon reads before the first frame. Its measured anchor handles
 // mixed header/instance heights, filtering, DPI changes and scroll-to-selection.
-func (a *App) instanceVirtualList(c *ui.Context, r *launcher.Instance) {
+func (a *App) instanceVirtualList(c *ui.Context, r *launcher.Instance, data *instanceListData) {
 	s := uiScale(c)
-	rows, names := a.instanceListItems(r)
+	rows, names := data.filteredRows(a), data.names
 	if a.instScrollPending && r != nil {
 		for i, item := range rows {
-			if item.heading == "" && item.version.ID == r.SelectedVersion {
+			if item.version != nil && item.version.ID == r.SelectedVersion {
 				a.instRows.ScrollTo(i, ui.Center)
 				a.instScrollPending = false
 				break
@@ -84,20 +139,18 @@ func (a *App) instanceVirtualList(c *ui.Context, r *launcher.Instance) {
 	a.instListBounds = list.LayoutBounds()
 	overlayScrollbar(list, track).Rows(func(row ui.ListRow) {
 		c, item := row.Context, rows[row.Index]
-		if item.heading != "" {
+		if item.version == nil {
 			ui.Row(c).FillWidth().Padding(16*s, 12*s, 8*s, 12*s).Gap(8 * s).AlignItems(ui.Center).Children(func() {
 				label(c, item.heading).FontSize(typeFootnote * s).FontWeight(650).TextColor(muted).SingleLine().Shrink(0)
 				label(c, fmt.Sprint(item.count)).FontSize(typeFootnote * s).TextColor(muted).SingleLine().Shrink(0)
 			})
 			return
 		}
-		a.instRow(c, *r, item.version, names[item.version.ID])
+		a.instRow(c, *r, *item.version, names[item.version.ID])
 	})
 }
 
-// Disambiguate once per list build, not by comparing every version against
-// every other version for each row and each search keystroke. Rebuild names
-// whenever the list inputs change, including renames and language changes.
+// Disambiguate once per inventory, including renames and language changes.
 func (a *App) instanceNames(r launcher.Instance) map[string]versionName {
 	names := make(map[string]versionName, len(r.Versions))
 	counts := make(map[[2]string]int, len(r.Versions))

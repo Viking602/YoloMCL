@@ -195,7 +195,7 @@ func (a *App) installDeps(c *ui.Context) {
 		}
 		note.Height(note.AnimateTo("height", noteH, motionMove)).Children(func() {
 			if noteH > 0 {
-				ui.Row(c.Key("installed-mod-note")).FillWidth().Height(38 * s).PaddingX(16 * s).Radius(radiusControl * s).Background(accentSoft).Gap(12 * s).AlignItems(ui.Center).Transition(heroSwap(c)).Children(func() {
+				ui.Row(c.Key("installed-mod-note")).FillWidth().Height(38 * s).PaddingX(16 * s).Radius(radiusControl).Background(accentSoft).Gap(12 * s).AlignItems(ui.Center).Transition(heroSwap(c)).Children(func() {
 					ui.Icon(c, icons["info"]).Size(14*s, 14*s).TextColor(accent).Shrink(0)
 					msg := a.L("project_dependencies.this_mod_is_already_installed")
 					if target.Note != "" {
@@ -223,7 +223,7 @@ func (a *App) installDeps(c *ui.Context) {
 				}
 			})
 			if !a.selectedProjectVersionFits() {
-				ui.Row(c.Key("dependency-incompatible")).FillWidth().MinHeight(54 * s).Padding(12 * s).Radius(radiusControl * s).Background(ui.RGBA(255, 149, 0, .08)).Gap(8 * s).AlignItems(ui.Center).Transition(heroSwap(c)).Children(func() {
+				ui.Row(c.Key("dependency-incompatible")).FillWidth().MinHeight(54 * s).Padding(12 * s).Radius(radiusControl).Background(ui.RGBA(255, 149, 0, .08)).Gap(8 * s).AlignItems(ui.Center).Transition(heroSwap(c)).Children(func() {
 					ui.Icon(c, icons["info"]).Size(14*s, 14*s).TextColor(warningInk).Shrink(0)
 					ui.Text(c, a.L("project_dependencies.this_version_does_not_match_the_instance_choose")).FontSize(typeFootnote * s).TextColor(inkSecondary).Grow(1).Basis(0).MinWidth(0)
 				})
@@ -237,7 +237,7 @@ func (a *App) installDeps(c *ui.Context) {
 			}
 			if a.planErr != "" {
 				u := a.planErrUI
-				ui.Column(c).FillWidth().Padding(12*s, 16*s).Radius(radiusControl * s).Background(ui.RGBA(255, 149, 0, .08)).Gap(8 * s).Children(func() {
+				ui.Column(c).FillWidth().Padding(12*s, 16*s).Radius(radiusControl).Background(ui.RGBA(255, 149, 0, .08)).Gap(8 * s).Children(func() {
 					ui.Row(c).FillWidth().Gap(8 * s).AlignItems(ui.Center).Children(func() {
 						ui.Icon(c, icons["info"]).Size(13*s, 13*s).TextColor(warningInk).Shrink(0)
 						ui.Text(c, u.Title).FontSize(typeFootnote * s).FontWeight(600).TextColor(ink).Grow(1).MinWidth(0)
@@ -258,7 +258,7 @@ func (a *App) installDeps(c *ui.Context) {
 			}
 			// Reserve one row while checking; grow the viewport as rows arrive.
 			// Text and icons stay at native size, with only opacity/position animated.
-			box := ui.Box(c.Key("dependency-list")).Label("前置列表").FillWidth().Radius(radiusControl*s).Border(1, line).Clip()
+			box := ui.Box(c.Key("dependency-list")).Label("前置列表").FillWidth().Radius(radiusControl).Border(1, line).Clip()
 			h := float32(max(1, len(deps))*55+2) * s
 			box.Height(box.AnimateTo("height", h, motionMove)).Children(func() {
 				ui.Column(c.Key("dependency-rows-" + a.planKey)).FillWidth().Shrink(0).Transition(heroSwap(c)).Children(func() {
@@ -302,7 +302,7 @@ func (a *App) depRow(c *ui.Context, it launcher.PlanItem, on bool) {
 	}
 	if b.Children(func() {
 		// checkbox
-		ui.Box(c).Size(18*s, 18*s).Radius(radiusChip*s).Shrink(0).Border(1.5, map[bool]ui.Color{true: accent, false: ui.RGBA(60, 70, 110, .28)}[on && checkable]).Background(map[bool]ui.Color{true: accent, false: ui.Transparent}[on && checkable]).Opacity(map[bool]float32{true: 1, false: .35}[checkable]).Center().Children(func() {
+		ui.Box(c).Size(18*s, 18*s).Radius(radiusMin).Shrink(0).Border(1.5, map[bool]ui.Color{true: accent, false: ui.RGBA(60, 70, 110, .28)}[on && checkable]).Background(map[bool]ui.Color{true: accent, false: ui.Transparent}[on && checkable]).Opacity(map[bool]float32{true: 1, false: .35}[checkable]).Center().Children(func() {
 			if on && checkable {
 				ui.Icon(c, icons["check"]).Size(11*s, 11*s).TextColor(panel)
 			}

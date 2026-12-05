@@ -10,7 +10,7 @@ import (
 // segment so gaps never distort byte proportions, including during animation.
 func (a *App) storageBar(c *ui.Context, st launcher.InstanceStatus, highlighted *string) {
 	s := uiScale(c)
-	ui.Box(c.Key("storage-bar")).Label("容量占比").FillWidth().Height(14*s).Shrink(0).Radius(radiusChip*s).Clip().
+	ui.Box(c.Key("storage-bar")).Label("容量占比").FillWidth().Height(14*s).Shrink(0).Radius(radiusBadge).Clip().
 		Background(fieldColor).Margin(4*s, 0, 8*s, 0).Children(func() {
 		if st.StoragePending && st.Total == 0 {
 			skeleton(c, "storage-loading").Label(a.L("overview.calculating")).Fill()

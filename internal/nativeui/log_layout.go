@@ -57,11 +57,11 @@ func (a *App) layoutLogRows(c *ui.Context, width float32) {
 				textWidth -= 12 * s
 			}
 			if l.Stack && l.Kids > 0 && !l.Cont {
-				w, _ := c.MeasureText(0, ui.Span{Text: a.logStackLabel(l), Size: typeCaption2 * s, Weight: 600})
+				w, _ := measureTextCached(c, ui.Span{Text: a.logStackLabel(l), Size: typeCaption2 * s, Weight: 600})
 				textWidth -= w + 39*s
 			}
 			if l.Repeat > 1 {
-				w, _ := c.MeasureText(0, ui.Span{Text: fmt.Sprintf("×%d", l.Repeat), Size: typeCaption2 * s, Weight: 700})
+				w, _ := measureTextCached(c, ui.Span{Text: fmt.Sprintf("×%d", l.Repeat), Size: typeCaption2 * s, Weight: 700})
 				textWidth -= w + 24*s
 			}
 			textWidth = max(32*s, textWidth)
@@ -73,7 +73,7 @@ func (a *App) layoutLogRows(c *ui.Context, width float32) {
 				if h, ok := lv.measured[key]; ok {
 					height = h
 				} else {
-					_, h := c.MeasureText(textWidth, highlightSpans(msg, q, ink, typeCaption*s, false)...)
+					_, h := c.MeasureText(textWidth, highlightSpans(msg, q, a.codeFontFamilyPref(), ink, typeCaption*s, false)...)
 					height = max(height, h+8*s)
 					lv.measured[key] = height
 				}

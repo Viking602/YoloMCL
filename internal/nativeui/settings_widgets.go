@@ -2,11 +2,8 @@ package nativeui
 
 import (
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/lobehub/lobe-mygo/pkg/choice"
-	"github.com/lobehub/lobe-mygo/pkg/motion"
 )
 
 const (
@@ -22,7 +19,7 @@ func settingsGroup(c *ui.Context, key, titleText, desc string, rows ...func()) {
 	s := uiScale(c)
 	ui.Column(c).FillWidth().Gap(space2 * s).Children(func() {
 		ui.Text(c, titleText).FontSize(typeCallout * s).FontWeight(650).TextColor(inkSecondary).PaddingX(space4 * s).SingleLine()
-		glass(ui.Column(c.Key(key)).Label(key).FillWidth().Clip(), radiusCard*s, s).Children(func() {
+		glass(ui.Column(c.Key(key)).Label(key).FillWidth().Clip(), radiusCard, s).Children(func() {
 			for i, row := range rows {
 				if i > 0 {
 					ui.Box(c).Height(1).FillWidth().MarginX(settingPadX * s).Background(line).Shrink(0)
@@ -84,19 +81,14 @@ func rowIcon(c *ui.Context, icon string, tone [2]ui.Color) func() {
 	return nil
 }
 
-type lobeSegMatch struct{ selected *int }
-
-var lobeSegPress = ui.Animation{Duration: 120 * time.Millisecond, Ease: motion.EaseOut}
-
-// segmented renders a scaled Lobe UI segmented control (matching lobe-mygo
-// action.Segmented's SegmentedBase + FLIP sliding thumb + press scale, with
-// high-contrast neutral track and elevated white active pill that stay crisp
-// on pure-white cards across all window scales).
+// segmented renders Akivili's glass choice track + shared elastic Liquid Glass
+// active pill while keeping ui.SegmentedBase keyboard semantics intact.
 func segmented(c *ui.Context, key string, options []string, selected string, height float32) (string, bool) {
 	if len(options) == 0 {
 		return selected, false
 	}
 	s := uiScale(c)
+	p := activePalette
 	clicked, changed := selected, false
 	host := ui.Box(c.Key(key)).Shrink(0)
 	idx := ui.Local(host, "seg-idx", func() int { return -1 })
@@ -108,42 +100,50 @@ func segmented(c *ui.Context, key string, options []string, selected string, hei
 		}
 	}
 	*idx = cur
-	innerRadius := radiusControl * s
-	outerRadius := (radiusControl + 2) * s
+	innerRadius := radiusButton
+	outerRadius := radiusButton
 	padX := space3 * s
 	fontSize := min(typeFootnote*s, height*.52)
-	slide := ui.ElementTransition{Duration: 220 * time.Millisecond, Ease: motion.EaseOut, Match: lobeSegMatch{idx}}
+	trackBg, trackBd := glassChoiceTrackColors(p)
 	host.Children(func() {
 		parts := ui.SegmentedBase(c, idx, len(options))
-		track := parts.Track.Padding(3*s).Gap(2*s).Radius(outerRadius).Background(lobeLight.FillSecondary).Border(1, lobeLight.FillQuaternary)
+		track := parts.Track.Padding(3*s).Gap(2*s).Radius(outerRadius).Background(trackBg).Border(1, trackBd)
+		paintPill := func(pt *ui.Painter, pr ui.Rect, alpha float32) {
+			if alpha <= 0.01 || pr.W <= 0 || pr.H <= 0 {
+				return
+			}
+			paintLiquidActivePill(pt, pr, innerRadius, p, alpha, false)
+		}
+		var pillItems []elasticPillItem
 		track.Children(func() {
 			for i, option := range options {
 				active := i == *idx
 				seg := parts.Segment(i).Height(height).PaddingX(padX).Radius(innerRadius).
 					FontSize(fontSize).FontWeight(550).Cursor(ui.CursorPointer)
-				fg := inkSecondary
+				fg := p.TextMuted
 				if active {
-					fg = ink
+					fg = p.Text
 					seg.FontWeight(650)
 				} else if seg.Hovered() {
-					fg = ink
+					fg = p.Text
+					seg.Background(settingsGlassHoverBg(p))
 				}
-				pose := ui.Pose{}
-				if seg.Pressed() {
-					pose.Scale = 0.98
-				}
-				seg.TextColor(fg).AnimatePose(pose, lobeSegPress)
+				seg.TextColor(fg)
 				seg.Children(func() {
-					if active {
-						ui.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).
-							Radius(innerRadius).Background(panel).Border(1, lineStrong).
-							Shadow(0, s, 2*s, 0, ui.RGBA(0, 0, 0, .06)).
-							ZIndex(-1).IgnoreInput(true).Transition(slide)
-					}
 					ui.Text(c, option).SingleLine()
 				})
+				pillItems = append(pillItems, elasticPillItem{Key: option, El: seg})
 			}
 		})
+		activeKey := ""
+		if *idx >= 0 && *idx < len(options) {
+			activeKey = options[*idx]
+		}
+		attachElasticPill(c, track, "seg-"+key, activeKey, pillItems, elasticPillOpts{
+			Axis:            elasticPillHorizontal,
+			MaxCrossSqueeze: 0.09,
+			ReduceMotion:    c.Preferences().ReduceMotion || p.ReduceMotion,
+		}, paintPill)
 		if track.Changed() && *idx >= 0 && *idx < len(options) {
 			clicked, changed = options[*idx], true
 		}
@@ -151,9 +151,9 @@ func segmented(c *ui.Context, key string, options []string, selected string, hei
 	return clicked, changed
 }
 
-// nativeToggle renders Lobe UI's spring-stretching choice.Switch.
+// nativeToggle renders Akivili's spring pill toggle switch with SendGrad fill.
 func nativeToggle(c *ui.Context, key, label string, on *bool) ui.Element {
-	return choice.Switch(c.Key(key), on, choice.SwitchProps{}).Label(label).Shrink(0)
+	return nebulaToggleSwitch(c, activePalette, key, label, on, false)
 }
 
 func jvmAdviceText(raw string, t *Copy) string {
@@ -172,6 +172,7 @@ func jvmAdviceText(raw string, t *Copy) string {
 
 func renderJVMPresetBar(c *ui.Context, keyPrefix string, target *string, t *Copy, changed func()) {
 	s := uiScale(c)
+	p := activePalette
 	ui.Row(c).FillWidth().Wrap().Gap(8 * s).AlignItems(ui.Center).Children(func() {
 		label(c, t.JVMPresetTitle).FontSize(typeFootnote * s).FontWeight(600).NoWrap().Shrink(0)
 		for _, item := range []struct {
@@ -183,20 +184,20 @@ func renderJVMPresetBar(c *ui.Context, keyPrefix string, target *string, t *Copy
 		} {
 			preset := item
 			active := strings.TrimSpace(*target) == preset.args
-			bgCol := panel
-			fgCol := inkSecondary
-			borderCol := lineStrong
+			bgCol := settingsGlassControlBg(p, false)
+			fgCol := p.TextMuted
+			borderCol := p.BorderStrong
 			if active {
-				bgCol = lobePrimary
-				fgCol = lobeLight.PrimaryForeground
-				borderCol = lobePrimary
+				bgCol = p.PrimaryFill
+				fgCol = p.PrimaryFg
+				borderCol = ui.Transparent
 			}
-			chip := ui.ButtonBase(c.Key(keyPrefix+"-"+preset.id)).Label(preset.label).Height(btnSm*s).PaddingX(12*s).Radius(radiusControl*s).Border(1, borderCol).AlignItems(ui.Center)
+			chip := ui.ButtonBase(c.Key(keyPrefix + "-" + preset.id)).Label(preset.label).Height(btnSm * s).PaddingX(12 * s).Radius(radiusButton).AlignItems(ui.Center).Cursor(ui.CursorPointer)
 			if chip.Hovered() && !active {
-				bgCol = raised
-				fgCol = ink
+				bgCol = p.SurfaceHover
+				fgCol = p.Text
 			}
-			chip.Background(chip.AnimateColor("bg", bgCol, fastAnim))
+			applySmoothSurface(chip, radiusButton, chip.AnimateColor("bg", bgCol, fastAnim), borderCol, 1)
 			if chip.Children(func() {
 				ui.Text(c, preset.label).FontSize(typeFootnote * s).FontWeight(550).TextColor(fgCol).NoWrap()
 			}).Clicked() {
@@ -207,9 +208,9 @@ func renderJVMPresetBar(c *ui.Context, keyPrefix string, target *string, t *Copy
 			}
 		}
 		if strings.TrimSpace(*target) != "" {
-			clearChip := ui.ButtonBase(c.Key(keyPrefix + "-clear")).Label(t.JVMPresetClear).Height(btnSm * s).PaddingX(12 * s).Radius(radiusControl * s).Background(fieldColor).AlignItems(ui.Center)
+			clearChip := ui.ButtonBase(c.Key(keyPrefix + "-clear")).Label(t.JVMPresetClear).Height(btnSm * s).PaddingX(12 * s).Radius(radiusButton).Background(settingsGlassHoverBg(p)).AlignItems(ui.Center).Cursor(ui.CursorPointer)
 			if clearChip.Children(func() {
-				ui.Text(c, t.JVMPresetClear).FontSize(typeFootnote * s).TextColor(inkSecondary).NoWrap()
+				ui.Text(c, t.JVMPresetClear).FontSize(typeFootnote * s).TextColor(p.TextMuted).NoWrap()
 			}).Clicked() {
 				*target = ""
 				if changed != nil {

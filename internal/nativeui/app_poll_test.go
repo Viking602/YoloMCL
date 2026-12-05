@@ -270,6 +270,9 @@ func TestStatusSpinnerSchedulesOnlyWhileActive(t *testing.T) {
 	if err := loadAssets(); err != nil {
 		t.Fatal(err)
 	}
+	old := activePalette.ReduceMotion
+	activePalette.ReduceMotion = false
+	t.Cleanup(func() { activePalette.ReduceMotion = old })
 	frames, busy := 0, true
 	tt := ui.NewTester(func(c *ui.Context) {
 		frames++
@@ -278,9 +281,14 @@ func TestStatusSpinnerSchedulesOnlyWhileActive(t *testing.T) {
 		}
 	}, 200, 100)
 	before := frames
-	tt.Advance(200 * time.Millisecond)
-	if frames <= before+1 {
-		t.Fatal("busy indicator stopped animating without the global timer")
+	pixels := slices.Clone(tt.Image().Pix)
+	for range 6 {
+		tt.Advance(33 * time.Millisecond)
+		img := tt.Image()
+		if slices.Equal(pixels, img.Pix) || frames != before {
+			t.Fatal("each spinner step should change pixels without rebuilding the view")
+		}
+		copy(pixels, img.Pix)
 	}
 	busy = false
 	tt.Frame()

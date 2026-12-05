@@ -13,13 +13,14 @@ var logRowHeight float32 = 24
 func logRowH(a *App) float32 { return logRowHeight * a.lastScale }
 
 func levelTone(l string) (ui.Color, ui.Color) {
+	p := activePalette
 	switch l {
 	case "WARN":
-		return ui.Hex("#b25e00"), ui.Hex("#ff9f0a").Alpha(.14)
+		return p.Warning, p.WarningSurface
 	case "ERROR", "FATAL":
-		return ui.Hex("#d70015"), ui.Hex("#ff3b30").Alpha(.12)
+		return p.Danger, p.DangerSurface
 	}
-	return muted, ui.RGBA(120, 130, 160, .10)
+	return p.TextMuted, p.Surface
 }
 
 func (a *App) logsDialog(c *ui.Context) {
@@ -121,7 +122,8 @@ func (a *App) logFrame(c *ui.Context, sk string) {
 	lv := &a.logView
 	rowH := logRowHeight * s
 	n := len(lv.vis)
-	frame := ui.Box(c.Key("log-frame")).Label("日志内容").FillWidth().Grow(1).Basis(0).MinHeight(0).Radius(radiusCard*s).Clip().Background(ui.Hex("#fbfcfe")).Border(1, glassEdge)
+	p := activePalette
+	frame := ui.Box(c.Key("log-frame")).Label("日志内容").Font(a.codeFontFamilyPref()).FillWidth().Grow(1).Basis(0).MinHeight(0).Radius(radiusCard).Clip().Background(p.CodeBg).Border(1, p.CodeBorder)
 	viewH, viewW := frame.LayoutBounds().H, frame.LayoutBounds().W
 	if viewH <= 0 {
 		// Build enough rows on the first frame; LayoutBounds requests another
@@ -272,27 +274,28 @@ func (a *App) logGoHit(viewRows int) {
 	}
 }
 
-// highlightSpans splits msg around case-insensitive hits of q.
-func highlightSpans(msg, q string, fg ui.Color, size float32, strong bool) []ui.Span {
+// highlightSpans splits msg around case-insensitive hits of q using fontFamily.
+func highlightSpans(msg, q, fontFamily string, fg ui.Color, size float32, strong bool) []ui.Span {
 	if q == "" {
-		return []ui.Span{{Text: msg, Color: fg, Size: size}}
+		return []ui.Span{{Text: msg, Font: fontFamily, Color: fg, Size: size}}
 	}
 	lo, lq := strings.ToLower(msg), strings.ToLower(q)
-	bg := ui.Hex("#ffd60a").Alpha(.45)
+	p := activePalette
+	bg := p.Warning.Alpha(.28)
 	if strong {
-		bg = ui.Hex("#ff9f0a").Alpha(.55)
+		bg = p.Warning.Alpha(.45)
 	}
 	var out []ui.Span
 	for {
 		i := strings.Index(lo, lq)
 		if i < 0 || len(lo) != len(msg) {
-			out = append(out, ui.Span{Text: msg, Color: fg, Size: size})
+			out = append(out, ui.Span{Text: msg, Font: fontFamily, Color: fg, Size: size})
 			return out
 		}
 		if i > 0 {
-			out = append(out, ui.Span{Text: msg[:i], Color: fg, Size: size})
+			out = append(out, ui.Span{Text: msg[:i], Font: fontFamily, Color: fg, Size: size})
 		}
-		out = append(out, ui.Span{Text: msg[i : i+len(q)], Color: ink, Size: size, Weight: 700, Background: bg})
+		out = append(out, ui.Span{Text: msg[i : i+len(q)], Font: fontFamily, Color: ink, Size: size, Weight: 700, Background: bg})
 		msg, lo = msg[i+len(q):], lo[i+len(q):]
 		if msg == "" {
 			return out
@@ -311,13 +314,14 @@ func (a *App) logRow(c *ui.Context, i int, rowH float32, mark int) {
 	fg, chip := levelTone(head.Level)
 	q := strings.TrimSpace(lv.query)
 	row := ui.Row(c.Key(fmt.Sprint("log-", i))).Label("日志行 "+fmt.Sprint(i)).FillWidth().Height(rowH).Padding(4*s, 16*s).Gap(12 * s).AlignItems(ui.Center)
+	p := activePalette
 	switch {
 	case mark == 2:
-		row.Background(ui.Hex("#ff9f0a").Alpha(.16))
+		row.Background(p.Warning.Alpha(.18))
 	case mark == 1:
-		row.Background(ui.Hex("#ffd60a").Alpha(.10))
+		row.Background(p.Warning.Alpha(.10))
 	case levelRank(head.Level) == 2:
-		row.Background(ui.Hex("#ff3b30").Alpha(.04))
+		row.Background(p.Danger.Alpha(.08))
 	}
 	msgFg := ink
 	if levelRank(head.Level) > 0 {
@@ -329,7 +333,7 @@ func (a *App) logRow(c *ui.Context, i int, rowH float32, mark int) {
 			if levelRank(head.Level) == 0 {
 				msgFg = inkSecondary
 			}
-			tooltip(c, ui.RichText(c, highlightSpans(logMessage(l), q, msgFg, typeCaption*s, mark == 2)...).Label("日志正文 "+fmt.Sprint(i)).Grow(1).MinWidth(0), l.Raw)
+			tooltip(c, ui.RichText(c, highlightSpans(logMessage(l), q, a.codeFontFamilyPref(), msgFg, typeCaption*s, mark == 2)...).Label("日志正文 "+fmt.Sprint(i)).Grow(1).MinWidth(0), l.Raw)
 			return
 		}
 		if l.Structured() {
@@ -339,7 +343,7 @@ func (a *App) logRow(c *ui.Context, i int, rowH float32, mark int) {
 			}
 			tooltip(c, ui.Text(c, l.Time).Width(84*s).Shrink(0).FontSize(typeCaption*s).FontFeatures("tnum").TextColor(muted).SingleLine(), full)
 			if l.Level != "" {
-				ui.Row(c).Width(52 * s).Height(16 * s).Shrink(0).Radius(radiusMin * s).Background(chip).Center().Unselectable().Children(func() {
+				ui.Row(c).Width(52 * s).Height(16 * s).Shrink(0).Radius(radiusMin).Background(chip).Center().Unselectable().Children(func() {
 					ui.Text(c, l.Level).FontSize(typeCaption2 * s).FontWeight(700).TextColor(fg).NoWrap()
 				})
 			} else {
@@ -351,7 +355,7 @@ func (a *App) logRow(c *ui.Context, i int, rowH float32, mark int) {
 			}
 			tooltip(c, ui.Text(c, who).Width(140*s).Shrink(0).FontSize(typeCaption*s).TextColor(muted).SingleLine(), strings.TrimSpace(l.Thread+"  "+l.Logger))
 		}
-		text := tooltip(c, ui.RichText(c, highlightSpans(logMessage(l), q, msgFg, typeCaption*s, mark == 2)...).Label("日志正文 "+fmt.Sprint(i)).Grow(1).MinWidth(0), l.Raw)
+		text := tooltip(c, ui.RichText(c, highlightSpans(logMessage(l), q, a.codeFontFamilyPref(), msgFg, typeCaption*s, mark == 2)...).Label("日志正文 "+fmt.Sprint(i)).Grow(1).MinWidth(0), l.Raw)
 		if l.Structured() {
 			text.SingleLine()
 		}
@@ -363,7 +367,7 @@ func (a *App) logRow(c *ui.Context, i int, rowH float32, mark int) {
 		if l.Stack && l.Kids > 0 {
 			open := lv.open[l.Raw]
 			text := a.logStackLabel(l)
-			b := ui.ButtonBase(c.Key(fmt.Sprint("log-stack-", i))).Label(text).Height(18 * s).PaddingX(8 * s).Gap(4 * s).Radius(radiusPill).AlignItems(ui.Center).Shrink(0).Background(chip).Unselectable()
+			b := ui.ButtonBase(c.Key(fmt.Sprint("log-stack-", i))).Label(text).Height(18 * s).PaddingX(8 * s).Gap(4 * s).Radius(radiusButton).AlignItems(ui.Center).Shrink(0).Background(chip).Unselectable()
 			if b.Children(func() {
 				ic := "chevron"
 				if open {

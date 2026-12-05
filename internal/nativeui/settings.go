@@ -35,37 +35,35 @@ func (a *App) memoryMaximum() float64 {
 
 func (a *App) preferences(c *ui.Context) {
 	s := uiScale(c)
-	surface := panel
+	p := activePalette
 	ui.Column(c.Key("settings-layout")).Grow(1).MinHeight(0).FillWidth().Children(func() {
-		header := ui.Box(c.Key("settings-header")).Label("设置固定标题栏").FillWidth().Padding(20*s, pageGutter*s, 18*s).Shrink(0).Background(surface)
+		header := ui.Box(c.Key("settings-header")).Label("设置固定标题栏").FillWidth().Padding(18*s, pageGutter*s, 16*s).Shrink(0)
 		target := float32(0)
 		if track := scrollTracks["settings-scroll"]; track != nil && track.st.Y > 1 {
 			target = 1
 		}
 		edge := header.AnimateTo("scroll-edge", target, motionFast)
-		if c.Preferences().ReduceMotion {
+		if a.reduceMotion(c) {
 			edge = header.Jump("scroll-edge", target)
 		}
 		header.Children(func() {
 			ui.Row(c).FillWidth().MaxWidth(settingsColumnWidth * s).AlignSelf(ui.Center).Children(func() { a.settingsHeader(c) })
 		})
-		ui.Box(c).FillWidth().Height(1).Background(line).Shrink(0)
+		ui.Box(c).FillWidth().Height(1).Background(p.BorderSubtle).Shrink(0)
 		ui.Column(c.Key("settings-viewport")).Label("设置滚动区域").Grow(1).MinHeight(0).FillWidth().Clip().Children(func() {
 			scrollArea(c, "settings-scroll").Grow(1).MinHeight(0).FillWidth().Padding(space4*s, pageGutter*s, a.scrollEndPad(s)+(space8-space6)*s).Children(func() {
 				ui.Column(c).FillWidth().MaxWidth(settingsColumnWidth * s).AlignSelf(ui.Center).Gap(space5 * s).Children(func() {
 					a.accountSettings(c)
 					a.versionAndLangSettings(c)
 					a.runtimeSettings(c)
+					a.appearanceSettings(c)
 					a.globalKeyBindingsSection(c)
 					a.javaSection(c)
 					a.modCacheSettings(c)
 					a.aboutSettings(c)
 				})
 			})
-			// A short fade softens clipped rows without blurring the scrolling
-			// page. The fixed toolbar never changes height as the user scrolls.
-			ui.Box(c.Key("settings-scroll-edge")).Label("设置滚动过渡").Absolute().Left(0).Right(0).Top(0).Height(10 * s).Opacity(edge).
-				LinearGradient(ui.LinearGradient{From: contentBackground, To: contentBackground.Alpha(0), Angle: 180})
+			scrollUnderLip(c, p, "settings-scroll-edge", 12*s, edge)
 		})
 	})
 }
@@ -83,8 +81,8 @@ func (a *App) accountSettings(c *ui.Context) {
 		}
 		lead := func() {
 			a.headAvatar(c, ac, settingIcon*s, func() {
-				ui.Box(c).Size(settingIcon*s, settingIcon*s).Radius(radiusControl * s).Background(lobePrimary).Center().Shrink(0).Children(func() {
-					ui.Icon(c, icons["account"]).Size(15*s, 15*s).TextColor(lobeLight.PrimaryForeground)
+				ui.Box(c).Size(settingIcon*s, settingIcon*s).Radius(radiusControl).Background(activePalette.PrimaryFill).Center().Shrink(0).Children(func() {
+					ui.Icon(c, icons["account"]).Size(15*s, 15*s).TextColor(activePalette.PrimaryFg)
 				})
 			})
 		}
@@ -125,9 +123,10 @@ func (a *App) settingsHeader(c *ui.Context) {
 			tooltip(c, ui.Text(c, t.SettingsDesc).Label("设置简要说明").FontSize(typeFootnote*s).TextColor(muted).FillWidth().MinWidth(0).SingleLine(), t.SettingsDesc)
 		})
 		ui.Row(c.Key("settings-actions")).Label("设置操作栏").Shrink(0).Gap(12 * s).AlignItems(ui.Center).Children(func() {
-			tooltip(c, ui.Row(c).Label("设置自动保存提示"), t.SettingsDefaultHint).Padding(4*s, 9*s).Gap(5*s).Radius(radiusChip*s).Background(lobeLight.SuccessBg).Border(1, lobeLight.SuccessBorder).AlignItems(ui.Center).Children(func() {
-				ui.Icon(c, icons["check"]).Size(12*s, 12*s).TextColor(lobeLight.SuccessText)
-				ui.Text(c, a.L("settings.auto_save")).FontSize(typeCaption * s).FontWeight(550).TextColor(lobeLight.SuccessText).NoWrap()
+			p := activePalette
+			tooltip(c, ui.Row(c).Label("设置自动保存提示"), t.SettingsDefaultHint).Padding(4*s, 9*s).Gap(5*s).Radius(radiusPill).Background(p.SuccessSurface).Border(1, p.SuccessBorder).AlignItems(ui.Center).Children(func() {
+				ui.Icon(c, icons["check"]).Size(12*s, 12*s).TextColor(p.Success)
+				ui.Text(c, a.L("settings.auto_save")).FontSize(typeCaption * s).FontWeight(550).TextColor(p.Success).NoWrap()
 			})
 			if fixedButton(c, "reset-settings", t.SettingsResetBtn, "refresh", 0, btnMd*s, false, false) {
 				recommended := 4096
@@ -177,9 +176,9 @@ func (a *App) runtimeSettings(c *ui.Context) {
 	)
 	// Advanced: JVM arguments stay collapsed until asked for.
 	ui.Column(c).FillWidth().Gap(space2 * s).Children(func() {
-		toggle := ui.ButtonBase(c.Key("advanced-toggle")).Label(t.SettingsAdvancedTitle).AlignSelf(ui.Start).Height(btnSm * s).PaddingX(space3 * s).Gap(space2 * s).AlignItems(ui.Center).Radius(radiusControl * s)
+		toggle := ui.ButtonBase(c.Key("advanced-toggle")).Label(t.SettingsAdvancedTitle).AlignSelf(ui.Start).Height(btnSm * s).PaddingX(space3 * s).Gap(space2 * s).AlignItems(ui.Center).Radius(radiusButton).Cursor(ui.CursorPointer)
 		if toggle.Hovered() {
-			toggle.Background(ui.RGBA(255, 255, 255, .5))
+			toggle.Background(settingsGlassHoverBg(activePalette))
 		}
 		if toggle.Children(func() {
 			ui.Text(c, t.SettingsAdvancedTitle).FontSize(typeCallout * s).FontWeight(650).TextColor(inkSecondary).NoWrap()
@@ -193,7 +192,7 @@ func (a *App) runtimeSettings(c *ui.Context) {
 			a.advancedOpen = !a.advancedOpen
 		}
 		if a.advancedOpen || a.settings.JVMArgs != "" {
-			glass(ui.Column(c.Key("高级设置面板")).FillWidth().Clip(), radiusCard*s-4*s, s).Children(func() {
+			glass(ui.Column(c.Key("高级设置面板")).FillWidth().Clip(), radiusCard, s).Children(func() {
 				settingRow(c, nil, t.SettingsJVMArgsLabel, "", nil, func() {
 					if textField(c.Key("global-jvm-input"), &a.settings.JVMArgs).Label(t.SettingsJVMArgsAria).Placeholder(t.SettingsJVMArgsHint).FillWidth().Height(btnMd * s).Changed() {
 						a.persistSettings("")

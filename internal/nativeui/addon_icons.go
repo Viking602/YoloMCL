@@ -195,11 +195,7 @@ func (a *App) fetchPackIcons(kind string) {
 	}()
 }
 
-func (a *App) versionIcon(rootID, versionID string) ui.ImageSource {
-	isPack := false
-	if r := a.rootByID(rootID); r != nil && r.Pack != nil {
-		isPack = true
-	}
+func (a *App) versionIcon(rootID, versionID string, isPack bool) ui.ImageSource {
 	return a.localIcon("version:"+rootID+":"+versionID, func() ([]byte, error) {
 		if isPack {
 			a.service.EnsurePackIcon(rootID)

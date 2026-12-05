@@ -22,6 +22,7 @@ func cloneRoots(roots []Root) []Root {
 
 // clone creates an isolated draft, including nested version override maps.
 func (c config) clone() config {
+	c.Settings = c.Settings.Clone()
 	c.GamePreferences = maps.Clone(c.GamePreferences)
 	c.KeyBindings = maps.Clone(c.KeyBindings)
 	c.Roots = cloneRoots(c.Roots)

@@ -194,7 +194,7 @@ func (a *App) javaGetDialog(c *ui.Context) {
 	s := uiScale(c)
 	g := &a.javaGet
 	if g.needFor != "" {
-		ui.Row(c.Key("java-need")).FillWidth().Height(52*s).Padding(0, 16*s).Gap(12 * s).Radius(radiusControl * s).Background(accentSoft).AlignItems(ui.Center).Children(func() {
+		ui.Row(c.Key("java-need")).FillWidth().Height(52*s).Padding(0, 16*s).Gap(12 * s).Radius(radiusControl).Background(accentSoft).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, icons["info"]).Size(14*s, 14*s).TextColor(accent).Shrink(0)
 			ui.Text(c, fmt.Sprintf(a.L("javaget_ui.needs_java_which_is_not_installed_the_launch"), g.needFor, g.major)).FontSize(typeFootnote * s).TextColor(inkSecondary).SingleLine().Shrink(1).MinWidth(0)
 		})
@@ -239,7 +239,7 @@ func (a *App) javaGetDialog(c *ui.Context) {
 					}
 					m := majors[k]
 					sel := g.major == m
-					b := ui.ButtonBase(c.Key(fmt.Sprint("java-major-", m))).Label(fmt.Sprintf("Java %d", m)).Grow(1).Basis(0).MinWidth(0).Height(64*s).PaddingX(16*s).Gap(12*s).Radius(radiusCard*s).AlignItems(ui.Center).Border(1, line).Background(raised)
+					b := ui.ButtonBase(c.Key(fmt.Sprint("java-major-", m))).Label(fmt.Sprintf("Java %d", m)).Grow(1).Basis(0).MinWidth(0).Height(64*s).PaddingX(16*s).Gap(12*s).Radius(radiusCard).AlignItems(ui.Center).Border(1, line).Background(raised)
 					if sel {
 						b.Background(accentSoft).Border(2, accent)
 					} else if b.Hovered() {
@@ -282,7 +282,7 @@ func (a *App) javaGetDialog(c *ui.Context) {
 				}
 			}
 			sel := g.source == src && off != nil
-			b := ui.ButtonBase(c.Key("java-src-"+src)).Label(javaSourceName(a, src)).FillWidth().Height(52*s).PaddingX(16*s).Gap(12*s).Radius(radiusControl*s).AlignItems(ui.Center).Border(1, line).Background(raised)
+			b := ui.ButtonBase(c.Key("java-src-"+src)).Label(javaSourceName(a, src)).FillWidth().Height(52*s).PaddingX(16*s).Gap(12*s).Radius(radiusControl).AlignItems(ui.Center).Border(1, line).Background(raised)
 			if sel {
 				b.Background(accentSoft).Border(2, accent)
 			} else if b.Hovered() && off != nil {
@@ -358,7 +358,7 @@ func (a *App) javaProgress(c *ui.Context, j *launcher.Job) {
 	if j.Total > 0 {
 		frac = min(1, float32(j.Done)/float32(j.Total))
 	}
-	ui.Column(c.Key("java-progress")).FillWidth().Gap(12*s).Padding(16*s).Radius(radiusCard*s).Background(raised).Border(1, glassEdge).Children(func() {
+	ui.Column(c.Key("java-progress")).FillWidth().Gap(12*s).Padding(16*s).Radius(radiusCard).Background(raised).Border(1, glassEdge).Children(func() {
 		ui.Row(c).FillWidth().Gap(8 * s).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, fmt.Sprintf(a.L("javaget_ui.downloading_java"), g.jobMajor)).FontSize(typeCallout * s).FontWeight(700).TextColor(ink).Grow(1)
 			ui.Text(c, javaSourceName(a, g.source)).FontSize(typeFootnote * s).TextColor(muted).NoWrap()

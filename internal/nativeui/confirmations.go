@@ -22,15 +22,47 @@ func (a *App) confirmAction(key, title, detail, action string, confirm func()) {
 }
 
 func (a *App) confirmationView(c *ui.Context) {
+	host := c.Root()
+	shown := ui.Local(host, "shown-confirmation", func() *confirmationState { return nil })
 	req := a.confirmation
-	if req == nil {
+	closing := req == nil
+	target, anim := float32(1), motionDialogEnter
+	if closing {
+		req = *shown
+		if req == nil {
+			return
+		}
+		target, anim = 0, motionDialogExit
+	} else {
+		if *shown == nil {
+			host.Jump("confirmation-presence", 0)
+		}
+		*shown = req
+	}
+	var presence float32
+	if a.reduceMotion(c) {
+		presence = host.Jump("confirmation-presence", target)
+	} else {
+		presence = host.AnimateTo("confirmation-presence", target, anim)
+	}
+	if closing && presence <= .01 {
+		*shown = nil
 		return
 	}
-	s, open := uiScale(c), true
+	s := uiScale(c)
 	_, height := c.Size()
-	ui.DialogBase(c.Key("confirmation-"+req.key), &open, func(backdrop, box ui.Element) {
-		backdrop.Background(ui.RGBA(20, 24, 48, .30))
-		dialogSurface(box.Lang(a.lang()).Label(req.title).Width(520*s).MaxWidthPercent(94).MaxHeight(height-42-24*s).Padding(24*s).Focusable().AutoFocus().FocusRing(false), s)
+	paint := func(backdrop, box ui.Element) {
+		p := activePalette
+		backdrop.Material(modalScrimGlassMaterial(p, scaleColorAlpha(nebulaModalBackdropColor(p.Dark), presence), 7*presence))
+		dialogSurface(box.Lang(a.lang()).Label(req.title).Width(520*s).MaxWidthPercent(94).MaxHeight(height-70).Padding(24*s), s)
+		if !closing {
+			// DialogBase focuses the first focusable child after recording the
+			// opener. Calling AutoFocus here would overwrite the return target.
+			box.Focusable().FocusRing(false)
+		}
+		if presence < 1 {
+			box.Translate(0, 12*s*(1-presence))
+		}
 		ui.Column(c).FillWidth().Gap(16 * s).Children(func() {
 			ui.Text(c, req.title).FontSize(typeTitle2 * s).Bold().TextColor(ink).FillWidth()
 			scrollArea(c, "confirmation-detail").FillWidth().MaxHeight(max(100*s, height-220*s)).Children(func() { label(c, req.detail).FillWidth().MinWidth(0) })
@@ -38,16 +70,30 @@ func (a *App) confirmationView(c *ui.Context) {
 				req.extra(c)
 			}
 			ui.Row(c).FillWidth().Gap(12 * s).Justify(ui.End).Children(func() {
-				if button(c, "confirmation-cancel", a.L("install_dialog.cancel"), "", false, false) {
+				if button(c, "confirmation-cancel", a.L("install_dialog.cancel"), "", false, false) && !closing {
 					a.confirmation = nil
 				}
-				if button(c, "confirmation-accept", req.action, "", true, false) {
+				if button(c, "confirmation-accept", req.action, "", true, false) && !closing {
 					a.confirmation = nil
 					req.confirm()
 				}
 			})
 		})
-	})
+	}
+	if closing {
+		// Drop the modal focus scope immediately; the visual tail is inert
+		// and never captures clicks, keys or assistive technology.
+		ui.Overlay(c, func() {
+			back := ui.Box(c.Key("confirmation-leaving")).Absolute().Fill().Center().IgnoreInput(true).AccessHidden(true)
+			back.Children(func() {
+				box := ui.Box(c)
+				box.Children(func() { paint(back, box) })
+			})
+		})
+		return
+	}
+	open := true
+	ui.DialogBase(c.Key("confirmation-"+req.key), &open, paint)
 	if !open {
 		a.confirmation = nil
 	}
@@ -73,19 +119,10 @@ func (a *App) popconfirm(c *ui.Context, anchor ui.Element, key string, clicked, 
 	s, open := uiScale(c), true
 	close := func() { a.popconfirmKey = ""; anchor.Focus() }
 	ui.PopoverBase(c.Key("popconfirm-"+key), anchor, &open, func(p ui.Element) {
-		popover(p.Lang(a.lang()).Label(title).Width(336*s).MaxWidthPercent(94).Margin(8*s, 0, 0, 0).Padding(16*s).Focusable().AutoFocus().FocusRing(false), radiusPanel*s, s)
-		if !c.Preferences().ReduceMotion {
-			origin := float32(0)
-			position, target := p.LayoutBounds(), anchor.LayoutBounds()
-			originX := float32(0)
-			if position.W > 0 {
-				originX = max(0, min(1, (target.X+target.W/2-position.X)/position.W))
-			}
-			if position.Y < target.Y {
-				origin = 1
-			}
-			p.TransformOrigin(originX, origin).Transition(ui.ElementTransition{Animation: &motionDialogEnter, Colors: true,
-				Enter: &ui.Motion{Opacity: 0, Scale: .98}, Exit: &ui.Motion{Opacity: 0, Scale: .985}})
+		popover(p.Lang(a.lang()).Label(title).Width(336*s).MaxWidthPercent(94).Margin(8*s, 0, 0, 0).Padding(16*s).Focusable().AutoFocus().FocusRing(false), radiusPanel, s)
+		if !a.reduceMotion(c) {
+			p.Transition(ui.ElementTransition{Animation: &motionDialogEnter, Colors: true,
+				Enter: &ui.Motion{Opacity: 0, Y: -6 * s}, Exit: &ui.Motion{Opacity: 0, Y: -4 * s}})
 		}
 		ui.Column(c).FillWidth().Gap(12 * s).Children(func() {
 			ui.Text(c, title).FontSize(typeSubhead * s).Bold().TextColor(ink).FillWidth()

@@ -3,6 +3,7 @@ package launcher
 import (
 	"context"
 	"net/http"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -42,7 +43,42 @@ type Settings struct {
 	// Modpack update checks: on by default, releases only by default.
 	PackAutoCheckOff bool `json:"packAutoCheckOff,omitempty"`
 	PackIncludeBeta  bool `json:"packIncludeBeta,omitempty"`
+
+	// Visual design language preferences synced with Akivili / Kephal Atelier:
+	// Theme preset ("spring-missive" = FireFly default, "nebula" = Nebula Glass, "graphite" = Graphite),
+	// Appearance ("system" | "light" | "dark"), 3 orthogonal optical glass/wallpaper axes,
+	// custom wallpaper history, typography stacks, and ReduceMotion override.
+	Theme                string   `json:"theme,omitempty"`
+	Appearance           string   `json:"appearance,omitempty"`
+	GlassTransparency    *int     `json:"glassTransparency,omitempty"`
+	Wallpaper            string   `json:"wallpaper,omitempty"`
+	WallpaperBlur        *int     `json:"wallpaperBlur,omitempty"`
+	WallpaperTextClarity *int     `json:"wallpaperTextClarity,omitempty"`
+	WallpaperFit         string   `json:"wallpaperFit,omitempty"`
+	CustomWallpapers     []string `json:"customWallpapers,omitempty"`
+	UIFont               string   `json:"uiFont,omitempty"`
+	CodeFont             string   `json:"codeFont,omitempty"`
+	ReduceMotion         bool     `json:"reduceMotion,omitempty"`
 }
+
+// Clone returns an isolated copy of Settings with deep-copied pointer/slice fields.
+func (s Settings) Clone() Settings {
+	if s.GlassTransparency != nil {
+		v := *s.GlassTransparency
+		s.GlassTransparency = &v
+	}
+	if s.WallpaperBlur != nil {
+		v := *s.WallpaperBlur
+		s.WallpaperBlur = &v
+	}
+	if s.WallpaperTextClarity != nil {
+		v := *s.WallpaperTextClarity
+		s.WallpaperTextClarity = &v
+	}
+	s.CustomWallpapers = slices.Clone(s.CustomWallpapers)
+	return s
+}
+
 type Root struct {
 	ID              string                   `json:"id"`
 	Name            string                   `json:"name"`

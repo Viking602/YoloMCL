@@ -21,9 +21,9 @@ func setCard(c *ui.Context, key, icon, title, sub string, basis float32, fn func
 	} else {
 		e = e.FillWidth()
 	}
-	glass(e, radiusCard*s, s).Children(func() {
+	glass(e, radiusCard, s).Children(func() {
 		ui.Row(c).FillWidth().Gap(12 * s).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(28*s, 28*s).Radius(radiusChip*s).Background(raised).Border(1, line).Center().Shrink(0).Children(func() {
+			ui.Box(c).Size(28*s, 28*s).Radius(radiusBadge).Background(raised).Border(1, line).Center().Shrink(0).Children(func() {
 				ui.Icon(c, icons[icon]).Size(14*s, 14*s).TextColor(inkSecondary)
 			})
 			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(4 * s).Children(func() {
@@ -160,7 +160,7 @@ func (a *App) horizonRuntimeSettingsCard(c *ui.Context, r launcher.Instance, v l
 	s := uiScale(c)
 	setCard(c, "set-horizon-runtime", "layers", a.L("instance_settings.native_runtime"), a.L("instance_settings.native_runtime_sub"), 380, func() {
 		lobeAlert(c, "info", a.L("instance_settings.horizon_no_jvm_note"))
-		ui.Column(c).FillWidth().Padding(10*s, 12*s).Gap(7*s).Radius(radiusControl*s).Background(raised).Border(1, line).Children(func() {
+		ui.Column(c).FillWidth().Padding(10*s, 12*s).Gap(7*s).Radius(radiusControl).Background(raised).Border(1, line).Children(func() {
 			specRow := func(k, val string) {
 				ui.Row(c).FillWidth().Gap(10 * s).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, k).FontSize(typeCaption * s).TextColor(muted).NoWrap().Shrink(0)
@@ -242,12 +242,12 @@ func (a *App) memoryCard(c *ui.Context, v launcher.VersionSummary) {
 				}
 				m := mb
 				active := strings.TrimSpace(a.form.VerMemory) == fmt.Sprint(m)
-				chip := ui.ButtonBase(c.Key(fmt.Sprint("mem-preset-", m))).Label(gbText(m)).Height(26 * s).PaddingX(12 * s).Radius(radiusPill).AlignItems(ui.Center)
+				chip := ui.ButtonBase(c.Key(fmt.Sprint("mem-preset-", m))).Label(gbText(m)).Height(26 * s).PaddingX(12 * s).Radius(radiusButton).AlignItems(ui.Center)
 				bg, fg := ui.RGBA(120, 130, 160, .08), inkSecondary
 				if active {
 					bg, fg = accentSoft, accent
 				}
-				chip.Background(chip.AnimateColor("bg", bg, motionFast))
+				applySmoothSurface(chip, radiusButton, chip.AnimateColor("bg", bg, motionFast), ui.Transparent, 0)
 				if chip.Children(func() {
 					ui.Text(c, gbText(m)).FontSize(typeFootnote * s).FontWeight(600).TextColor(fg).NoWrap()
 				}).Clicked() {

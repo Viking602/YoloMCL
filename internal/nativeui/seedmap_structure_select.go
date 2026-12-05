@@ -124,7 +124,7 @@ func (a *App) seedMapStructureSelLabel(c *ui.Context, p *seedMapStructurePreview
 		name = name[i+1:]
 	}
 	ui.Box(c.Key("seedmap-structure3d-sel-dot")).Absolute().Left(x-3*s).Top(y-3*s).Size(6*s, 6*s).Radius(radiusPill).Background(accent).Border(1, panel)
-	ui.Box(c.Key("seedmap-structure3d-sel")).Absolute().Left(x+8*s).Top(y-26*s).Padding(4*s, 8*s).Radius(radiusMin*s).Background(panel).Border(1, accent.Alpha(.5)).Children(func() {
+	ui.Box(c.Key("seedmap-structure3d-sel")).Absolute().Left(x+8*s).Top(y-26*s).Padding(4*s, 8*s).Radius(radiusBadge).Background(panel).Border(1, accent.Alpha(.5)).Children(func() {
 		ui.Text(c, fmt.Sprintf(a.L("seedmap.structure_preview.selected"), name, p.yApprox(), p.sel.Y)).FontSize(typeCaption * s).Bold().TextColor(ink).NoWrap()
 	})
 }

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"testing"
 )
@@ -25,13 +26,13 @@ func TestSystemMemoryAndSettingsLimits(t *testing.T) {
 		t.Fatal(e)
 	}
 	restored, e := New(s.dir)
-	if e != nil || restored.settings() != settings {
+	if e != nil || !reflect.DeepEqual(restored.settings(), settings) {
 		t.Fatalf("settings did not persist: %v", e)
 	}
 	if e = s.SaveSettings(Settings{MemoryMB: info.MaxMB + 512}); e == nil {
 		t.Fatal("memory exceeding the physical-memory limit was accepted")
 	}
-	if s.settings() != settings {
+	if !reflect.DeepEqual(s.settings(), settings) {
 		t.Fatal("invalid memory changed the saved settings")
 	}
 }

@@ -71,9 +71,19 @@ func overlayScrollbar(e ui.Element, tr *scrollTrack) ui.Element {
 		return e
 	}
 	y := tr.st.Y
+	pal := activePalette
 	return e.DrawOver(func(p *ui.Painter, r ui.Rect) {
 		g := thumbRect(r, y, maxY, hot)
-		p.Fill(g, ui.RGBA(20, 24, 40, (scrollIdleAlpha+(scrollHotAlpha-scrollIdleAlpha)*hot)*alpha), g.W/2)
+		thumbAlpha := (scrollIdleAlpha + (scrollHotAlpha-scrollIdleAlpha)*hot) * alpha
+		thumbColor := ui.RGBA(20, 24, 40, thumbAlpha)
+		if pal.Dark {
+			thumbColor = ui.RGBA(255, 255, 255, thumbAlpha*0.95)
+		} else if pal.Spring {
+			thumbColor = ui.Hex("#1A2233").Alpha(thumbAlpha)
+		} else if pal.Nebula && !pal.Mono {
+			thumbColor = ui.Hex("#4C1D95").Alpha(thumbAlpha * 0.90)
+		}
+		p.Fill(g, thumbColor, g.W/2)
 	})
 }
 

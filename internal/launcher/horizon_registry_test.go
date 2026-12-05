@@ -99,6 +99,14 @@ func TestHorizonAssetURLAllowlist(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if primary, fallback, mirrorBase := svc.horizonModIndexEndpoints(); primary != "https://dl.playhorizon.dev/mods/pages/index.json" ||
+		fallback != "https://horizon-rust.github.io/horizon-mods/index.json" ||
+		mirrorBase != "https://dl.playhorizon.dev" {
+		t.Fatalf("unexpected default mod index endpoints: (%q, %q, %q)", primary, fallback, mirrorBase)
+	}
+	if err := svc.verifyHorizonAssetURL("https://github.com/alice/my-mod", "https://dl.playhorizon.dev/mods/releases/my-mod-1.0.0/a.hmod"); err != nil {
+		t.Fatalf("official mirror release URL rejected: %v", err)
+	}
 	if err := svc.verifyHorizonAssetURL("https://github.com/alice/my-mod", "https://github.com/horizon-rust/horizon-mods/releases/download/v1/a.hmod"); err != nil {
 		t.Fatalf("official registry release URL rejected: %v", err)
 	}
@@ -106,6 +114,8 @@ func TestHorizonAssetURLAllowlist(t *testing.T) {
 		t.Fatalf("project source GitHub release URL rejected: %v", err)
 	}
 	for _, bad := range []string{
+		"http://dl.playhorizon.dev/mods/releases/v1/a.hmod",
+		"https://dl.playhorizon.dev/evil/a.hmod",
 		"http://github.com/horizon-rust/horizon-mods/releases/download/v1/a.hmod",
 		"https://evil.example.com/a.hmod",
 		"https://github.com/other/repo/releases/download/v1/a.hmod",
@@ -113,6 +123,34 @@ func TestHorizonAssetURLAllowlist(t *testing.T) {
 		if err := svc.verifyHorizonAssetURL("https://github.com/alice/my-mod", bad); err == nil {
 			t.Fatalf("expected untrusted URL %q to be rejected", bad)
 		}
+	}
+
+	// Verify official mirror URL rewriting for icons, screenshots, and release downloads.
+	idx := &horizonModIndex{
+		Schema: 1,
+		Projects: []horizonRegistryProject{{
+			ID:          "additional_lights",
+			Icon:        "https://horizon-rust.github.io/horizon-mods/icons/additional_lights.png?v=1",
+			Screenshots: []string{"https://horizon-rust.github.io/horizon-mods/screenshots/additional_lights/1.png"},
+			Versions: []horizonRegistryVersion{{
+				Version: "3.1.4",
+				File: horizonRegistryFile{
+					Name: "additional_lights.hmod",
+					URL:  "https://github.com/horizon-rust/horizon-mods/releases/download/additional_lights-3.1.4/additional_lights.hmod",
+				},
+			}},
+		}},
+	}
+	rewriteHorizonMirrorIndex(idx, horizonMirrorBaseURL)
+	p := idx.Projects[0]
+	if p.Icon != "https://dl.playhorizon.dev/mods/pages/icons/additional_lights.png?v=1" {
+		t.Fatalf("rewritten icon = %q", p.Icon)
+	}
+	if p.Screenshots[0] != "https://dl.playhorizon.dev/mods/pages/screenshots/additional_lights/1.png" {
+		t.Fatalf("rewritten screenshot = %q", p.Screenshots[0])
+	}
+	if p.Versions[0].File.URL != "https://dl.playhorizon.dev/mods/releases/additional_lights-3.1.4/additional_lights.hmod" {
+		t.Fatalf("rewritten download URL = %q", p.Versions[0].File.URL)
 	}
 }
 

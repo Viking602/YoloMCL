@@ -13,7 +13,7 @@ var lastDialogPrimary string
 
 // Keep the panel at its native size: scaling the whole tree makes the software
 // renderer resample every glyph, rounded clip and large shadow.
-// Layout margins provide a small slide without resampling its contents.
+// A translation keeps its hit targets and drawing together at the laid-out size.
 func (a *App) dialogView(c *ui.Context, host ui.Element) {
 	name := a.dialog
 	if name == "" {
@@ -26,13 +26,21 @@ func (a *App) dialogView(c *ui.Context, host ui.Element) {
 		return
 	}
 	target, anim := float32(0), motionDialogExit
+	reduced := a.reduceMotion(c)
 	if a.dialogOpen {
 		target, anim = 1, motionDialogEnter
+		if !reduced && a.dialogShown != "" && a.dialogShown != a.dialog {
+			// Replacing one visible form with another should move the new
+			// panel, not reset the whole window's already-visible scrim.
+			host.Jump("dialog-panel-swap", 0)
+		}
 		a.dialogShown = a.dialog
 	}
-	presence := host.AnimateTo("dialog-presence", target, anim)
-	if c.Preferences().ReduceMotion {
-		presence = target
+	var presence float32
+	if reduced {
+		presence = host.Jump("dialog-presence", target)
+	} else {
+		presence = host.AnimateTo("dialog-presence", target, anim)
 	}
 	if !a.dialogOpen {
 		if presence <= 0.01 || a.dialogShown == "" {
@@ -64,9 +72,18 @@ func (a *App) dialogView(c *ui.Context, host ui.Element) {
 	ui.DialogBase(c, &open, func(backdrop, box ui.Element) {
 		kind := a.surfaceKind(a.dialog)
 		if kind == surfaceDrawer {
-			backdrop.AlignItems(ui.End).Justify(ui.Start).Padding(42+12*s, 12*s, 12*s, 12*s)
+			backdrop.AlignItems(ui.End).Justify(ui.Start).Padding(60, 10, 10, 10)
 		}
-		a.surfacePanel(c, backdrop, box, presence, s, height, kind)
+		p := activePalette
+		scrim := scaleColorAlpha(nebulaModalBackdropColor(p.Dark), presence)
+		backdrop.Material(modalScrimGlassMaterial(p, scrim, 7*presence))
+		panel := presence
+		if reduced {
+			host.Jump("dialog-panel-swap", 1)
+		} else {
+			panel = min(panel, host.AnimateTo("dialog-panel-swap", 1, motionDialogEnter))
+		}
+		a.surfacePanel(c, box, panel, s, height, kind)
 	})
 	if !closing && !open {
 		if capturing && a.keyBindings != nil {
@@ -79,7 +96,7 @@ func (a *App) dialogView(c *ui.Context, host ui.Element) {
 
 // surfacePanel keeps the original content, controls and styling shared by the
 // modal, edge drawer and main-task page. Only the outer container changes.
-func (a *App) surfacePanel(c *ui.Context, backdrop, box ui.Element, presence, s, height float32, kind surfaceKind) {
+func (a *App) surfacePanel(c *ui.Context, box ui.Element, presence, s, height float32, kind surfaceKind) {
 	t := a.tr()
 	capturing := a.dialog == "keyBindings" && a.keyBindings != nil && a.keyBindings.capture != ""
 	inDialog, dialogPrimaryKey = true, ""
@@ -88,17 +105,24 @@ func (a *App) surfacePanel(c *ui.Context, backdrop, box ui.Element, presence, s,
 	// primary button), unless a control inside takes Enter itself.
 	// The panel takes the focus as it opens (no ring: not from the
 	// keyboard), so Enter and Escape reach it before any field is used.
-	box.Lang(a.lang()).Description(a.dialogTitle(a.dialog)).Focusable().AutoFocus().FocusRing(false).IgnoreInput(!a.dialogOpen)
+	box.Lang(a.lang()).Description(a.dialogTitle(a.dialog)).Focusable().FocusRing(false).IgnoreInput(!a.dialogOpen)
+	if kind == surfacePage {
+		box.AutoFocus() // DialogBase moves focus itself and remembers the opener.
+	}
 	if !capturing && box.Focused() && box.Shortcut(0, ui.KeyEnter) && lastDialogPrimary != "" {
 		enterFired = lastDialogPrimary
 	}
-	if kind != surfacePage {
-		backdrop.Background(ui.RGBA(20, 24, 48, .30*presence))
-	}
+	p := activePalette
 	y := (1 - presence) * 12 * s
-	box.Opacity(presence).Margin(y, 0, -y, 0)
-	if kind == surfaceDrawer {
-		box.Margin(0, -y, 0, y)
+	// Match Akivili's settingsModalTransition: keep Opacity at 1 on Liquid Glass
+	// modals so MyGo never allocates an offscreen opacity layer that breaks GPU
+	// backdrop refraction or bleeds sharp background text through during slide.
+	if y != 0 {
+		if kind == surfaceDrawer {
+			box.Translate(y, 0)
+		} else {
+			box.Translate(0, y)
+		}
 	}
 	width := float32(680)
 	switch a.dialog {
@@ -112,25 +136,24 @@ func (a *App) surfacePanel(c *ui.Context, backdrop, box ui.Element, presence, s,
 		width = 780
 	}
 	if a.dialog == "project" {
-		if kind != surfacePage {
-			backdrop.Background(ui.RGBA(16, 20, 40, .28*presence))
-		}
-		dialogSurface(box.Label("活动弹窗").Width(max(560, 820*s)).MaxWidthPercent(92).MaxHeight(height-42-24*s).Padding(0), s).Clip()
-		if kind == surfaceDrawer {
-			box.Height(height - 42 - 24*s)
-		}
 		if kind == surfacePage {
-			box.FillWidth().MaxWidthPercent(100).FillHeight().Padding(0)
+			box.Label("活动弹窗").FillWidth().MaxWidthPercent(100).FillHeight().Padding(0).Clip()
+		} else {
+			dialogSurface(box.Label("活动弹窗").Width(max(560, 820*s)).MaxWidthPercent(92).MaxHeight(height-70).Padding(0), s)
+			if kind == surfaceDrawer {
+				box.Height(height - 70)
+			}
 		}
-		a.projectInstallDialog(c, height-42-24*s)
+		a.projectInstallDialog(c, height-70)
 		return
 	}
-	dialogSurface(box.Label("活动弹窗").Width(max(480, width*s)).MaxWidthPercent(94).MaxHeight(height-42-24*s).Padding(24*s), s)
-	if kind == surfaceDrawer {
-		box.Height(height - 42 - 24*s)
-	}
 	if kind == surfacePage {
-		box.FillWidth().MaxWidthPercent(100).FillHeight().Padding(0).Background(ui.Transparent).Border(0, ui.Transparent).Shadow(0, 0, 0, 0, ui.Transparent)
+		box.Label("活动弹窗").FillWidth().MaxWidthPercent(100).FillHeight().Padding(0).Background(ui.Transparent).Border(0, ui.Transparent).Shadow(0, 0, 0, 0, ui.Transparent)
+	} else {
+		dialogSurface(box.Label("活动弹窗").Width(max(480, width*s)).MaxWidthPercent(94).MaxHeight(height-70).Padding(24*s), s)
+		if kind == surfaceDrawer {
+			box.Height(height - 70)
+		}
 	}
 	body := ui.Column(c).FillWidth().Gap(16 * s)
 	if a.dialog == "logs" && kind != surfacePage {
@@ -149,8 +172,10 @@ func (a *App) surfacePanel(c *ui.Context, backdrop, box ui.Element, presence, s,
 	body.Children(func() {
 		ui.Row(c).FillWidth().Shrink(0).Gap(12 * s).AlignItems(ui.Center).Children(func() {
 			if a.dialog == "root" || a.dialog == "version" {
-				tone := navTones["settings"]
-				appleSoftIconBox(c, 30*s, "settings", tone[0], tone[1], panel)
+				ui.Box(c).Size(30*s, 30*s).Radius(radiusControl).Shrink(0).
+					Background(p.Surface).Border(1, p.Border).Center().Children(func() {
+					ui.Icon(c, icons["settings"]).Size(15*s, 15*s).TextColor(p.TextMuted)
+				})
 			}
 			title := a.dialogTitle(a.dialog)
 			titleLabel := ui.Text(c, title).Label("弹窗标题 " + title).FontSize(typeTitle2 * s).Bold().TextColor(ink).Grow(1).MinWidth(0).Shrink(1).SingleLine()
@@ -259,9 +284,9 @@ func (a *App) surfacePanel(c *ui.Context, backdrop, box ui.Element, presence, s,
 }
 
 func dialogSurface(e ui.Element, s float32) ui.Element {
-	return e.Radius(radiusDialog*s).Background(panel).Border(1, lineStrong).
-		Shadow(0, 2*s, 6*s, 0, ui.RGBA(0, 0, 0, .06)).
-		Shadow(0, 14*s, 36*s, -6*s, ui.RGBA(0, 0, 0, .14))
+	p := activePalette
+	return e.Radius(radiusDialog).Material(liquidDialogMaterial(p, false)).Border(1, liquidGlassBorder(p)).
+		Shadow(0, 28*s, 72*s, 0, liquidGlassShadow(p)).Clip()
 }
 
 func (a *App) addDialog(c *ui.Context) {

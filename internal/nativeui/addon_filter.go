@@ -33,31 +33,35 @@ func (a *App) addonFilterPills(c *ui.Context, total, on, off, updates int) {
 	var width, x, w float32
 	for i := range options {
 		o := &options[i]
-		labelW, _ := c.MeasureText(0, ui.Span{Text: o.text, Font: uiSansFamily(), Size: typeFootnote * s, Weight: 600})
-		countW, _ := c.MeasureText(0, ui.Span{Text: o.count, Font: uiSansFamily(), Features: "tnum", Size: typeFootnote * s, Weight: 500})
+		labelW, _ := measureTextCached(c, ui.Span{Text: o.text, Font: uiSansFamily(), Size: typeFootnote * s, Weight: 600})
+		countW, _ := measureTextCached(c, ui.Span{Text: o.count, Font: uiSansFamily(), Features: "tnum", Size: typeFootnote * s, Weight: 500})
 		o.x, o.width = width, labelW+countW+28*s
 		if o.key == selected {
 			x, w = o.x, o.width
 		}
 		width += o.width + space2*s
 	}
+	pal := activePalette
+	trackBg, _ := glassChoiceTrackColors(pal)
 	track := ui.Row(c.Key("addon-filter-track")).Label("资源筛选").Font(uiSansFamily()).FocusGroup(ui.Horizontal).Width(width - space2*s).Height(28 * s).Gap(space2 * s).Shrink(0)
 	x = track.AnimateTo("selection-x", x, motionMove)
 	w = track.AnimateTo("selection-width", w, motionMove)
 	track.Draw(func(p *ui.Painter, r ui.Rect) {
 		for _, o := range options {
-			p.Fill(ui.Rect{X: r.X + o.x, Y: r.Y, W: o.width, H: r.H}, lobeLight.FillTertiary, radiusControl*s)
+			p.Fill(ui.Rect{X: r.X + o.x, Y: r.Y, W: o.width, H: r.H}, trackBg, radiusButton)
 		}
 	}).Children(func() {
-		ui.Box(c.Key("addon-filter-selection")).Label("筛选选中背景").Absolute().Left(x).Top(0).Width(w).Height(28*s).Radius(radiusControl*s).Background(panel).Border(1, lineStrong).Shadow(0, s, 2*s, 0, ui.RGBA(0, 0, 0, .05)).ZIndex(-1).IgnoreInput(true)
+		ui.Box(c.Key("addon-filter-selection")).Label("筛选选中背景").Absolute().Left(x).Top(0).Width(w).Height(28 * s).Radius(radiusButton).ZIndex(-1).IgnoreInput(true).Draw(func(pt *ui.Painter, rect ui.Rect) {
+			paintLiquidActivePill(pt, rect, radiusButton, pal, 1, false)
+		})
 		for _, o := range options {
-			b := ui.ButtonBase(c.Key("addon-filter-" + o.key)).Label(o.text).Width(o.width).Height(28 * s).Gap(8 * s).Radius(radiusControl * s).AlignItems(ui.Center).Justify(ui.Center).Shrink(0)
-			fg, hover := inkSecondary, ui.Transparent
+			b := ui.ButtonBase(c.Key("addon-filter-" + o.key)).Label(o.text).Width(o.width).Height(28 * s).Gap(8 * s).Radius(radiusButton).AlignItems(ui.Center).Justify(ui.Center).Shrink(0).Cursor(ui.CursorPointer)
+			fg, hover := pal.TextMuted, ui.Transparent
 			if selected == o.key {
-				fg = ink
+				fg = pal.Text
 			} else if b.Hovered() {
-				fg = ink
-				hover = lobeLight.FillSecondary
+				fg = pal.Text
+				hover = settingsGlassHoverBg(pal)
 			}
 			fg = b.AnimateColor("fg", fg, motionFast)
 			b.Background(b.AnimateColor("hover", hover, motionFast))

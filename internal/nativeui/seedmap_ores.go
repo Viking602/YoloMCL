@@ -117,7 +117,7 @@ func (a *App) seedMapOreOverlay(c *ui.Context, v *seedMapView, w, h, units float
 
 // seedMapOreBadge is the legend: tap a mineral to show only it.
 func (a *App) seedMapOreBadge(c *ui.Context, v *seedMapView, s float32, drawn bool) {
-	ui.Box(c.Key("seedmap-ores-badge")).Absolute().Top(10*s).Left(10*s).Padding(8*s, 8*s).Radius(radiusChip*s).Background(panel.Alpha(.94)).Border(1, accent.Alpha(.3)).Children(func() {
+	ui.Box(c.Key("seedmap-ores-badge")).Absolute().Top(10*s).Left(10*s).Padding(8*s, 8*s).Radius(radiusBadge).Background(panel.Alpha(.94)).Border(1, accent.Alpha(.3)).Children(func() {
 		ui.Column(c).Gap(4 * s).Children(func() {
 			ui.Text(c, a.L("seedmap.ores.title")+"  Y "+strconv.Itoa(v.viewport.Y)).FontSize(typeCaption * s).Bold().TextColor(ink).NoWrap()
 			ui.Row(c).Gap(4 * s).AlignItems(ui.Center).Children(func() {
@@ -127,10 +127,10 @@ func (a *App) seedMapOreBadge(c *ui.Context, v *seedMapView, s float32, drawn bo
 					if v.oreFilter == ore {
 						bg = accent.Alpha(.18)
 					}
-					b := ui.ButtonBase(c.Key("seedmap-ore-"+ore)).Label(label).Padding(4*s, 4*s).Radius(radiusChip * s).Background(bg)
+					b := ui.ButtonBase(c.Key("seedmap-ore-"+ore)).Label(label).Padding(4*s, 8*s).Radius(radiusButton).Background(bg)
 					b.Children(func() {
 						ui.Row(c).Gap(4 * s).AlignItems(ui.Center).Children(func() {
-							ui.Box(c).Width(9 * s).Height(9 * s).Radius(radiusMin * s).Background(seedMapOreColors[ore])
+							ui.Box(c).Width(9 * s).Height(9 * s).Radius(radiusMin).Background(seedMapOreColors[ore])
 							ui.Text(c, label).FontSize(typeCaption * s).TextColor(ink).NoWrap()
 						})
 					})

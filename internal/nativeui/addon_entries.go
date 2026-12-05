@@ -41,10 +41,19 @@ type addonListData struct {
 }
 
 func (a *App) addonModInput(m *launcher.Mod) addonModInput {
-	rem := a.addonRemote[m.SHA1]
+	var rem launcher.RemoteInfo
+	var icon string
+	if m.SHA1 != "" {
+		if len(a.addonRemote) > 0 {
+			rem = a.addonRemote[m.SHA1]
+		}
+		if len(a.modIconURLs) > 0 {
+			icon = a.modIconURLs[m.SHA1]
+		}
+	}
 	key := addonModKey{file: m.File, name: m.Name, modID: m.ModID, version: m.Version, loader: m.Loader, sha1: m.SHA1,
 		status: m.Status, source: m.Source, description: m.Description, size: m.Size, enabled: m.Enabled, pending: m.Pending,
-		icon: a.modIconURLs[m.SHA1], summary: rem.Summary, cfSlug: rem.CFSlug, mrSlug: rem.MRSlug}
+		icon: icon, summary: rem.Summary, cfSlug: rem.CFSlug, mrSlug: rem.MRSlug}
 	if m.Latest != nil {
 		key.latest, key.update = m.Latest.Number, true
 	}

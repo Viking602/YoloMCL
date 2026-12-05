@@ -96,6 +96,34 @@ func (a *App) Attach(win *mygo.Window) {
 	win.OnHide(visibilityChanged)
 	win.OnMinimize(visibilityChanged)
 	win.OnRestore(visibilityChanged)
+	a.winMaximized = win.IsMaximized()
+	a.winFullScreen = win.IsFullScreen()
+	a.windowFocused = win.IsFocused()
+	a.windowStateInit = true
+	win.OnFocus(func() {
+		a.post(func() {
+			a.windowFocused = true
+			a.windowStateInit = true
+		})
+	})
+	win.OnBlur(func() {
+		a.post(func() {
+			a.windowFocused = false
+			a.windowStateInit = true
+		})
+	})
+	win.OnMaximize(func() {
+		a.post(func() { a.winMaximized = true })
+	})
+	win.OnUnmaximize(func() {
+		a.post(func() { a.winMaximized = false })
+	})
+	win.OnEnterFullScreen(func() {
+		a.post(func() { a.winFullScreen = true })
+	})
+	win.OnLeaveFullScreen(func() {
+		a.post(func() { a.winFullScreen = false })
+	})
 	visibilityChanged()
 	win.OnReadyToShow(func() {
 		a.firstFrameOnce.Do(func() { close(a.firstFrame) })
@@ -281,7 +309,7 @@ func (a *App) goPage(page string) {
 	case "home":
 		if a.instTab == "" || a.instTab == "overview" {
 			a.instTab = "overview"
-			a.loadInstanceStatus()
+			a.loadInstanceStatusOnReturn()
 		} else {
 			a.setInstTab(a.instTab)
 		}

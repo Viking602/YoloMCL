@@ -48,7 +48,7 @@ func microTag(c *ui.Context, tg verTag, tip string) {
 	if lbl == "" {
 		lbl = "版本标签 " + tg.text
 	}
-	e := ui.Row(c).Label(lbl).Shrink(0).Padding(4*s, 4*s).Radius(radiusChip*s).Background(tg.color.Alpha(.10)).Border(1, tg.color.Alpha(.20)).Children(func() {
+	e := ui.Row(c).Label(lbl).Shrink(0).Padding(4*s, 7*s).Radius(radiusPill).Background(tg.color.Alpha(.10)).Border(1, tg.color.Alpha(.20)).Children(func() {
 		ui.Text(c, midEllipsis(c, tg.text, tagMaxWidth*s, typeCaption2*s, 600)).FontSize(typeCaption2 * s).FontWeight(600).TextColor(tg.color).NoWrap()
 	})
 	if tip != "" {

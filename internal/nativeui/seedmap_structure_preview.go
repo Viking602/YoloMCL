@@ -328,7 +328,7 @@ func (a *App) seedMapStructurePreviewFloat(c *ui.Context, v *seedMapView, stageW
 }
 
 func (a *App) seedMapStructureStage(c *ui.Context, v *seedMapView, p *seedMapStructurePreview, s float32) {
-	stage := ui.ButtonBase(c.Key("seedmap-structure3d-stage")).Label(a.L("seedmap.structure_preview.model")).Grow(1).MinWidth(0).MinHeight(0).Clip().Radius(nestedRadius(radiusChrome, previewPad) * s).Background(ui.Hex("#e8ecef"))
+	stage := ui.ButtonBase(c.Key("seedmap-structure3d-stage")).Label(a.L("seedmap.structure_preview.model")).Grow(1).MinWidth(0).MinHeight(0).Clip().Radius(nestedRadius(radiusChrome, previewPad)).Background(ui.Hex("#e8ecef"))
 	b := stage.LayoutBounds()
 	stage.Children(func() {
 		if p.bitmap != nil {

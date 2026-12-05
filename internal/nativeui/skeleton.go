@@ -2,6 +2,7 @@ package nativeui
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -10,22 +11,36 @@ import (
 // Only painted placeholders ask for another frame; reduced motion is static.
 func skeleton(c *ui.Context, key string) ui.Element {
 	s := uiScale(c)
-	still := c.Preferences().ReduceMotion
+	still := activePalette.ReduceMotion || c.Preferences().ReduceMotion
 	base, shine := ink.Alpha(.055), ink.Alpha(.075)
 	return ui.Box(c.Key(key)).Role(ui.RoleNone).FillWidth().Height(14 * s).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) {
 		view := p.Visible()
-		if r.W <= 0 || r.H <= 0 || r.X >= view.X+view.W || r.Y >= view.Y+view.H || r.X+r.W <= view.X || r.Y+r.H <= view.Y {
+		if !overlapsPaintClip(r, view) {
 			return
 		}
-		radius := radiusMin * s
+		radius := radiusMin
 		p.Fill(r, base, radius)
 		if still {
 			return
 		}
-		p.AnimationFrame()
+		const period = 1800 * time.Millisecond
 		w := min(220*s, view.W*.4)
-		phase := float32(p.Now().UnixMilli()%1800) / 1800
-		x := view.X - w + (view.W+2*w)*phase
+		travel := view.W + 2*w
+		phase := float32(p.Now().UnixMilli()%period.Milliseconds()) / float32(period.Milliseconds())
+		x := view.X - w + travel*phase
+		// While the highlight is outside this bar the pixels do not change.
+		// Wake when its leading edge next reaches the visible part, then paint
+		// at the display's native rate for the entire visible sweep.
+		left, right := max(r.X, view.X), min(r.X+r.W, view.X+view.W)
+		if x+w < left || x >= right {
+			distance := left - (x + w)
+			if x >= right {
+				distance += travel
+			}
+			p.After(max(time.Millisecond, time.Duration(float64(period)*float64(distance/travel))))
+			return
+		}
+		p.AnimationFrame()
 		p.Clip(r, radius, func() {
 			p.FillGradient(ui.Rect{X: x, Y: r.Y, W: w, H: r.H}, ui.LinearGradient{Angle: 90, Stops: []ui.GradientStop{
 				{Color: ui.Transparent, At: 0}, {Color: shine, At: .5}, {Color: ui.Transparent, At: 1},
@@ -58,7 +73,7 @@ func (a *App) gameSettingsSkeleton(c *ui.Context, pack bool) {
 
 func settingsRowsSkeleton(c *ui.Context, key string, rows int) {
 	s := uiScale(c)
-	ui.Column(c.Key(key)).FillWidth().Shrink(0).Border(1, line).Radius(radiusControl * s).Clip().Children(func() {
+	ui.Column(c.Key(key)).FillWidth().Shrink(0).Border(1, line).Radius(radiusControl).Clip().Children(func() {
 		ui.Row(c).FillWidth().Height(38 * s).Shrink(0).PaddingX(16 * s).AlignItems(ui.Center).Children(func() {
 			skeleton(c, "heading").Width(100 * s).Height(12 * s)
 		})

@@ -102,20 +102,25 @@ func (a *App) addonToolbar(c *ui.Context, all []addonEntry) {
 					a.addonSortKey = "size"
 				}
 			}
-			ui.Row(c.Key("addon-view")).Label(a.L("addons_tab.view")).Padding(3*s).Gap(3*s).Radius(radiusControl*s).Background(lobeLight.FillSecondary).Border(1, lobeLight.FillQuaternary).Shrink(0).Children(func() {
+			p := activePalette
+			trackBg, trackBd := glassChoiceTrackColors(p)
+			ui.Row(c.Key("addon-view")).Label(a.L("addons_tab.view")).Padding(3*s).Gap(3*s).Radius(radiusButton).Background(trackBg).Border(1, trackBd).Shrink(0).Children(func() {
 				for _, v := range []struct {
 					list       bool
 					icon, text string
 				}{{false, "mods", a.L("addons_tab.cards")}, {true, "list", a.L("addons_tab.list")}} {
 					sel := a.addonListMode == v.list
-					b := tooltip(c, ui.ButtonBase(c.Key("addon-view-"+v.icon)).Label(v.text), v.text).Size(btnSm*s, btnSm*s-4*s).Radius(radiusChip * s).Center()
-					bg, edge, fg := ui.Transparent, ui.Transparent, muted
+					b := tooltip(c, ui.ButtonBase(c.Key("addon-view-"+v.icon)).Label(v.text), v.text).Size(btnSm*s, btnSm*s-4*s).Radius(radiusButton).Center().Cursor(ui.CursorPointer)
+					bg, fg := ui.Transparent, p.TextMuted
 					if sel {
-						bg, edge, fg = panel, lineStrong, ink
+						fg = p.Text
+						b.Draw(func(pt *ui.Painter, rect ui.Rect) {
+							paintLiquidActivePill(pt, rect, radiusButton, p, 1, false)
+						})
 					} else if b.Hovered() {
-						fg = inkSecondary
+						bg, fg = settingsGlassHoverBg(p), p.Text
 					}
-					b.Background(b.AnimateColor("bg", bg, fastAnim)).Border(1, b.AnimateColor("edge", edge, fastAnim))
+					b.Background(b.AnimateColor("bg", bg, fastAnim))
 					list := v.list
 					if b.Children(func() { ui.Icon(c, icons[v.icon]).Size(13*s, 13*s).TextColor(fg) }).Clicked() {
 						a.addonListMode = list
@@ -193,9 +198,9 @@ func (a *App) shaderStatusCard(c *ui.Context) {
 		inst = v.Loader
 	}
 	need, query := shaderNeed(inst)
-	glass(ui.Row(c.Key("shader-status")).Label("光影状态").FillWidth().Wrap().Gap(20*s).Padding(16*s, 20*s), radiusCard*s, s).AlignItems(ui.Center).Children(func() {
+	glass(ui.Row(c.Key("shader-status")).Label("光影状态").FillWidth().Wrap().Gap(20*s).Padding(16*s, 20*s), radiusCard, s).AlignItems(ui.Center).Children(func() {
 		ui.Row(c).Grow(1).Basis(260 * s).MinWidth(0).Gap(16 * s).AlignItems(ui.Center).Children(func() {
-			appleSoftIconBox(c, 40*s, "sun", ui.Hex("#ff9f0a"), ui.Hex("#ff6b3d"), panel)
+			appleSoftIconBox(c, 40*s, "sun", ui.Hex("#ff9f0a"), ui.Hex("#ff6b3d"), ui.Hex("#FFFFFF"))
 			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(4 * s).Children(func() {
 				label(c, a.L("addons_tab.in_use_in_game")).FontSize(typeCaption * s)
 				cur := a.L("addons_tab.no_shader_chosen_in_game_yet")
@@ -220,11 +225,11 @@ func (a *App) shaderStatusCard(c *ui.Context) {
 					ui.Text(c, a.L("addons_tab.checking")).FontSize(typeBody * s).FontWeight(600).TextColor(muted).SingleLine()
 				case name != "":
 					ui.Row(c).Gap(8 * s).AlignItems(ui.Center).Children(func() {
-						ui.Icon(c, icons["check"]).Size(13*s, 13*s).TextColor(ui.Hex("#34c759"))
+						ui.Icon(c, icons["check"]).Size(13*s, 13*s).TextColor(activePalette.Success)
 						ui.Text(c, strings.TrimSpace(name+" "+ver)).FontSize(typeBody * s).FontWeight(600).TextColor(ink).SingleLine().MinWidth(0)
 					})
 				default:
-					ui.Text(c, fmt.Sprintf(a.L("addons_tab.is_needed_to_load_shaders"), need)).FontSize(typeBody * s).FontWeight(600).TextColor(ui.Hex("#c26a00")).SingleLine().MinWidth(0)
+					ui.Text(c, fmt.Sprintf(a.L("addons_tab.is_needed_to_load_shaders"), need)).FontSize(typeBody * s).FontWeight(600).TextColor(activePalette.Warning).SingleLine().MinWidth(0)
 				}
 			})
 			if known && name == "" && query != "" {
@@ -283,7 +288,7 @@ func (a *App) addonResults(c *ui.Context, shown []addonEntry) {
 	s := uiScale(c)
 	t := a.tr()
 	if len(shown) == 0 {
-		glass(ui.Column(c.Key("addon-nomatch")).FillWidth().Padding(28*s, 24*s).Gap(12*s), radiusCard*s, s).AlignItems(ui.Center).Children(func() {
+		glass(ui.Column(c.Key("addon-nomatch")).FillWidth().Padding(28*s, 24*s).Gap(12*s), radiusCard, s).AlignItems(ui.Center).Children(func() {
 			label(c, fmt.Sprintf(a.L("addons_tab.no_matching"), a.addonKindWord()))
 			if fixedButton(c, "addon-clear-filter", a.L("addons_tab.clear_filters"), "cross", 0, btnSm*s, false, false) {
 				a.modFilter, a.addonFilterKind = "", ""
@@ -327,7 +332,7 @@ func (a *App) addonResults(c *ui.Context, shown []addonEntry) {
 			a.addonGrid(c, key, entries, row)
 			return
 		}
-		glass(ui.Column(c.Key(key)).FillWidth().Padding(8*s), radiusCard*s, s).Children(func() {
+		glass(ui.Column(c.Key(key)).FillWidth().Padding(8*s), radiusCard, s).Children(func() {
 			for _, e := range entries {
 				row(e)
 			}
@@ -339,7 +344,7 @@ func (a *App) addonResults(c *ui.Context, shown []addonEntry) {
 	}
 	if a.addonTab == "mods" {
 		first, last := modWindow(len(shown), 60*s, a.modListBounds, a.tabViewBounds)
-		list := glass(ui.Column(c.Key("mod-list")).FillWidth().Padding(8*s), radiusCard*s, s)
+		list := glass(ui.Column(c.Key("mod-list")).FillWidth().Padding(8*s), radiusCard, s)
 		a.modListBounds = list.LayoutBounds()
 		list.Children(func() {
 			if first > 0 {

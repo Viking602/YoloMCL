@@ -6,7 +6,10 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-var emptyArt = map[string]*ui.SVG{}
+var (
+	emptyArt     = map[string]*ui.SVG{}
+	emptyArtDark = map[string]*ui.SVG{}
+)
 
 // Static, shared artwork: no timers, image downloads or per-frame SVG parsing.
 func loadEmptyArt() {
@@ -25,25 +28,42 @@ func loadEmptyArt() {
 		"terminal": `<rect x="2" y="3" width="20" height="18" rx="3"/><path d="m6 8 4 4-4 4M13 16h5"/>`,
 		"info":     `<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>`,
 	} {
-		source := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 80">
-<ellipse cx="64" cy="43" rx="57" ry="30" fill="currentColor" opacity=".045"/>
-<rect x="15" y="25" width="34" height="38" rx="9" fill="currentColor" opacity=".06"/>
-<rect x="79" y="21" width="34" height="38" rx="9" fill="currentColor" opacity=".06"/>
-<path d="M22 36h12m-12 6h8m60-9h13m-13 6h9" fill="none" stroke="currentColor" stroke-opacity=".13" stroke-width="2" stroke-linecap="round"/>
-<ellipse cx="64" cy="72" rx="29" ry="3" fill="currentColor" opacity=".045"/>
-<rect x="38" y="8" width="52" height="59" rx="13" fill="#fff"/>
-<rect x="38" y="8" width="52" height="59" rx="13" fill="none" stroke="currentColor" stroke-opacity=".2"/>
+		buildArt := func(cardFill, strokeColor string) *ui.SVG {
+			source := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 80">
+<ellipse cx="64" cy="43" rx="57" ry="30" fill="currentColor" opacity=".06"/>
+<rect x="15" y="25" width="34" height="38" rx="9" fill="currentColor" opacity=".08"/>
+<rect x="79" y="21" width="34" height="38" rx="9" fill="currentColor" opacity=".08"/>
+<path d="M22 36h12m-12 6h8m60-9h13m-13 6h9" fill="none" stroke="currentColor" stroke-opacity=".16" stroke-width="2" stroke-linecap="round"/>
+<ellipse cx="64" cy="72" rx="29" ry="3" fill="currentColor" opacity=".06"/>
+<rect x="38" y="8" width="52" height="59" rx="13" fill="` + cardFill + `"/>
+<rect x="38" y="8" width="52" height="59" rx="13" fill="none" stroke="currentColor" stroke-opacity=".26"/>
 <g transform="translate(52 22)" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">` + glyph + `</g>
-<path d="M57 55h14" stroke="currentColor" stroke-opacity=".2" stroke-width="2" stroke-linecap="round"/>
-<path d="M103 9v6m-3-3h6" stroke="currentColor" stroke-opacity=".25" stroke-width="1.5" stroke-linecap="round"/>
+<path d="M57 55h14" stroke="currentColor" stroke-opacity=".24" stroke-width="2" stroke-linecap="round"/>
+<path d="M103 9v6m-3-3h6" stroke="currentColor" stroke-opacity=".3" stroke-width="1.5" stroke-linecap="round"/>
 </svg>`
-		emptyArt[name] = ui.MustParseSVG([]byte(strings.ReplaceAll(source, "currentColor", emptyArtColor(name))))
+			return ui.MustParseSVG([]byte(strings.ReplaceAll(source, "currentColor", strokeColor)))
+		}
+		emptyArt[name] = buildArt("#ffffff", emptyArtColor(name, false))
+		emptyArtDark[name] = buildArt("#22293e", emptyArtColor(name, true))
 	}
 	emptyArt["cube"], emptyArt["globe"] = emptyArt["world"], emptyArt["world"]
 	emptyArt["skin"] = emptyArt["account"]
+	emptyArtDark["cube"], emptyArtDark["globe"] = emptyArtDark["world"], emptyArtDark["world"]
+	emptyArtDark["skin"] = emptyArtDark["account"]
 }
 
-func emptyArtColor(icon string) string {
+func emptyArtColor(icon string, dark bool) string {
+	if dark {
+		switch icon {
+		case "world", "folder", "cube", "globe":
+			return "#5fd3be"
+		case "image", "layers", "account", "skin":
+			return "#b69eff"
+		case "sun":
+			return "#e8c47a"
+		}
+		return "#7fb2f0"
+	}
 	switch icon {
 	case "world", "folder", "cube", "globe":
 		return "#45816a"
@@ -55,19 +75,26 @@ func emptyArtColor(icon string) string {
 	return "#3777c5"
 }
 
-func emptyArtwork(c *ui.Context, key, icon string, size float32) {
-	art := emptyArt[icon]
-	if art == nil {
-		art = emptyArt["folder"]
+func emptyArtFor(icon string) *ui.SVG {
+	table := emptyArt
+	if activePalette.Dark {
+		table = emptyArtDark
 	}
-	ui.Image(c.Key(key+"-art"), art).Label("空状态插画 "+key).Size(128*size, 80*size).Shrink(0).Fit(ui.Contain)
+	if art := table[icon]; art != nil {
+		return art
+	}
+	return table["folder"]
+}
+
+func emptyArtwork(c *ui.Context, key, icon string, size float32) {
+	ui.Image(c.Key(key+"-art"), emptyArtFor(icon)).Label("空状态插画 "+key).Size(128*size, 80*size).Shrink(0).Fit(ui.Contain)
 }
 
 // emptyState is the full-list variant; actions wrap instead of overflowing a
 // narrow pane. The compact dashboard variant shares the same artwork and type.
 func emptyState(c *ui.Context, key, icon, title, description string, actions func()) {
 	s := uiScale(c)
-	ui.Column(c.Key(key)).Font(uiSansFamily()).FillWidth().Padding(32*s, 24*s).Gap(12*s).Radius(radiusCard*s).Background(raised).Border(1, line).AlignItems(ui.Center).Children(func() {
+	glass(ui.Column(c.Key(key)).Font(uiSansFamily()).FillWidth().Padding(32*s, 24*s).Gap(12*s).AlignItems(ui.Center), radiusCard, s).Children(func() {
 		emptyArtwork(c, key, icon, 1.15*s)
 		ui.Column(c).FillWidth().MaxWidth(520 * s).Gap(8 * s).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, title).FillWidth().FontSize(typeTitle * s).FontWeight(600).TextColor(inkSecondary).TextAlign(ui.Center)
@@ -95,8 +122,9 @@ func emptyPanel(c *ui.Context, key, icon, title, description string) {
 // Small lists (recent logs and backups) use the same typography in a quiet row.
 func emptyNote(c *ui.Context, key, icon, title, description string) {
 	s := uiScale(c)
-	ui.Row(c.Key(key)).Font(uiSansFamily()).FillWidth().Padding(16*s, 16*s).Gap(12 * s).Radius(radiusControl * s).Background(raised).AlignItems(ui.Center).Children(func() {
-		ui.Image(c, emptyArt[icon]).Size(56*s, 35*s).Shrink(0).Fit(ui.Contain)
+	p := activePalette
+	ui.Row(c.Key(key)).Font(uiSansFamily()).FillWidth().Padding(16*s, 16*s).Gap(12*s).Radius(radiusControl).Background(settingsGlassTint(p, 0.46, 0.38)).Border(1, p.BorderSubtle).AlignItems(ui.Center).Children(func() {
+		ui.Image(c, emptyArtFor(icon)).Size(56*s, 35*s).Shrink(0).Fit(ui.Contain)
 		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(4 * s).Children(func() {
 			ui.Text(c, title).FillWidth().FontSize(typeFootnote * s).FontWeight(550).TextColor(inkSecondary)
 			if description != "" {

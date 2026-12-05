@@ -36,7 +36,7 @@ func (a *App) versionDialog(c *ui.Context) {
 				if !a.embedMods {
 					ui.Row(c).Label("版本设置标题").FillWidth().Gap(12 * s).AlignItems(ui.Center).Children(func() {
 						if !loaderLogo(c, vv.Loader, 36*s) {
-							appleSoftIconBox(c, 36*s, "gamepad", ui.Hex("#eaf3ff"), ui.Hex("#dbeafe"), accent)
+							appleSoftIconBox(c, 36*s, "gamepad", activePalette.AccentSurface, activePalette.InfoSurface, activePalette.Accent)
 						}
 						ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(4 * s).Children(func() {
 							title, sub := a.cardText(*r, vv)
@@ -114,12 +114,16 @@ func (a *App) versionDialog(c *ui.Context) {
 						{"16 GB", "16384"},
 					} {
 						p := preset
+						pal := activePalette
 						active := strings.TrimSpace(a.form.VerMemory) == p.mb
-						chip := ui.ButtonBase(c.Key("mem-preset-"+p.mb)).Label(p.label).Height(btnSm*s).PaddingX(12*s).Radius(radiusChip*s).Border(1, line).AlignItems(ui.Center)
+						chip := ui.ButtonBase(c.Key("mem-preset-" + p.mb)).Label(p.label).Height(btnSm * s).PaddingX(12 * s).Radius(radiusButton).AlignItems(ui.Center).Cursor(ui.CursorPointer)
 						if active {
-							chip.Background(chip.AnimateColor("bg", accent, motionFast)).TextColor(panel)
+							applySmoothSurface(chip, radiusButton, chip.AnimateColor("bg", pal.PrimaryFill, motionFast), ui.Transparent, 0)
+							chip.TextColor(pal.PrimaryFg)
 						} else {
-							chip.Background(chip.AnimateColor("bg", fieldColor, motionFast)).TextColor(inkSecondary)
+							bgCol := settingsGlassControlBg(pal, chip.Hovered())
+							applySmoothSurface(chip, radiusButton, chip.AnimateColor("bg", bgCol, motionFast), pal.BorderStrong, 1)
+							chip.TextColor(pal.Text)
 						}
 						if chip.Children(func() {
 							ui.Text(c, p.label).FontSize(typeFootnote * s).NoWrap()
@@ -143,19 +147,20 @@ func (a *App) versionDialog(c *ui.Context) {
 func (a *App) rootDialog(c *ui.Context) {
 	s := uiScale(c)
 	t := a.tr()
+	p := activePalette
 	r := a.root()
 	if r == nil {
 		return
 	}
-	// Section 2: Instance Directory & Default Settings
-	ui.Column(c).FillWidth().Gap(12*s).Padding(20*s).Radius(radiusControl*s).Background(raised).Border(1, line).Children(func() {
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(12 * s).Children(func() {
-			ui.Icon(c, icons["folder"]).Size(18*s, 18*s).TextColor(accent).Shrink(0)
+	// Directory path bar + direct clean form layout (no nested opaque card inside the white modal).
+	ui.Column(c).FillWidth().Gap(16 * s).Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(10*s).Padding(10*s, 14*s).Radius(radiusControl).Material(settingsGlassCardMaterial(p)).Border(1, settingsGlassCardBorder(p)).Children(func() {
+			ui.Icon(c, icons["folder"]).Size(16*s, 16*s).TextColor(p.Accent).Shrink(0)
 			pathLabel(c, r.Path, 13*s)
-			if button(c, "root-folder", t.HomeOpenFolderBtn, "folder", false, false) {
+			if fixedButton(c, "root-folder", t.HomeOpenFolderBtn, "folder", 0, btnSm*s, false, false) {
 				a.openFolder(r.ID)
 			}
-			if button(c, "root-logs", t.HomeLogsBtn, "terminal", false, false) {
+			if fixedButton(c, "root-logs", t.HomeLogsBtn, "terminal", 0, btnSm*s, false, false) {
 				open := func() { a.openDialog("logs") }
 				if !a.guardDiscard(a.dialogDirty(), open) {
 					open()

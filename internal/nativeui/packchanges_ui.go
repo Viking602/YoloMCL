@@ -50,7 +50,7 @@ func (a *App) packChangeGroups(c *ui.Context, p *launcher.PackUpdatePlan) {
 	if shown == 0 {
 		return
 	}
-	ui.Column(c.Key("pack-changes")).Label("变更列表").FillWidth().Radius(radiusControl*s).Background(panel).Border(1, line).Clip().Children(func() {
+	ui.Column(c.Key("pack-changes")).Label("变更列表").FillWidth().Radius(radiusControl).Background(panel).Border(1, line).Clip().Children(func() {
 		first := true
 		for _, g := range groups {
 			if len(g.items) == 0 {
@@ -89,9 +89,9 @@ func (a *App) changeGroupView(c *ui.Context, s float32, g changeGroup) {
 	g.items = items
 	open := a.packExpand[g.key]
 	header := ui.ButtonBase(c.Key("pack-grp-" + g.key)).Label("变更分组 " + g.key).FillWidth().Height(38 * s).PaddingX(16 * s).Gap(12 * s).AlignItems(ui.Center)
-	bg := ui.RGBA(255, 255, 255, 0)
+	bg := ui.Transparent
 	if header.Hovered() {
-		bg = fieldColor
+		bg = settingsGlassHoverBg(activePalette)
 	}
 	header.Background(header.AnimateColor("bg", bg, motionFast))
 	target, anim := float32(0), motionExit
@@ -145,20 +145,21 @@ func (a *App) changeRow(c *ui.Context, s float32, g changeGroup, it launcher.Pac
 			}
 			ui.Text(c, name).FontSize(typeFootnote * s).FontWeight(600).TextColor(ink).SingleLine().Ellipsis("…").Shrink(0).MaxWidthPercent(85)
 		})
+		p := activePalette
 		switch it.Reason {
 		case "modified":
-			reasonTag(c, s, t.PackReasonModified, warningInk, amberSoft, amberSoft)
+			reasonTag(c, s, t.PackReasonModified, p.Warning, p.WarningSurface, p.WarningBorder)
 		case "user":
-			reasonTag(c, s, t.PackReasonUser, warningInk, panel, amberLine)
+			reasonTag(c, s, t.PackReasonUser, p.Warning, p.Surface, p.WarningBorder)
 		case "missing":
-			reasonTag(c, s, t.PackReasonMissing, successInk, ui.Hex("#e8faed"), ui.Hex("#e8faed"))
+			reasonTag(c, s, t.PackReasonMissing, p.Success, p.SuccessSurface, p.SuccessBorder)
 		case "renamed":
-			reasonTag(c, s, t.PackReasonRenamed, accent, ui.Hex("#eaf3ff"), ui.Hex("#eaf3ff"))
+			reasonTag(c, s, t.PackReasonRenamed, p.Info, p.InfoSurface, p.InfoBorder)
 		case "kept-old":
-			reasonTag(c, s, t.PackReasonKeptOld, warningInk, amberSoft, amberSoft)
+			reasonTag(c, s, t.PackReasonKeptOld, p.Warning, p.WarningSurface, p.WarningBorder)
 		}
 		if it.Disabled {
-			reasonTag(c, s, t.PackKeepDisabled, slate, slateSoft, slateSoft)
+			reasonTag(c, s, t.PackKeepDisabled, p.TextMuted, p.Surface, p.BorderSubtle)
 		}
 	})
 }

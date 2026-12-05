@@ -757,6 +757,236 @@ func TestHorizonConcurrentBuildInstallSerialized(t *testing.T) {
 	}
 }
 
+func TestHorizonMirrorCatalogSignatureAndMerge(t *testing.T) {
+	// Built-in mirror signing key must parse cleanly.
+	builtinMirrorKeys, err := horizonTrustedMirrorKeys(nil)
+	if err != nil || len(builtinMirrorKeys) == 0 {
+		t.Fatalf("built-in mirror keys invalid: err=%v len=%d", err, len(builtinMirrorKeys))
+	}
+
+	// Default production channel endpoints must point to official dl.playhorizon.dev.
+	prodSvc, err := New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ep := prodSvc.horizonEndpoints()
+	if ep.primaryAPIURL != "https://dl.playhorizon.dev/releases.json" ||
+		ep.primaryDownloadBase != "https://dl.playhorizon.dev" ||
+		ep.catalogURL != "https://dl.playhorizon.dev/catalog.json" ||
+		ep.catalogSigURL != "https://dl.playhorizon.dev/catalog.json.sig" ||
+		ep.fallbackAPIURL != horizonGitHubReleasesURL {
+		t.Fatalf("unexpected default Horizon channel endpoints: %+v", ep)
+	}
+
+	primaryAsset, _, ok := horizonPlatformAssets(runtime.GOOS, runtime.GOARCH)
+	if !ok {
+		t.Skipf("no Horizon release asset defined for %s/%s", runtime.GOOS, runtime.GOARCH)
+	}
+
+	// Build a minimal valid archive for catalog build installation check.
+	tmp := t.TempDir()
+	archivePath := filepath.Join(tmp, primaryAsset)
+	topName := strings.TrimSuffix(strings.TrimSuffix(primaryAsset, ".zip"), ".tar.gz")
+	files := map[string][]byte{
+		topName + "/" + horizonBinaryName("horizon-client"):  []byte("client"),
+		topName + "/" + horizonBinaryName("horizon-prepare"): []byte("prepare"),
+		topName + "/research-lock.json":                      []byte(`{"minecraft":{"version":"26.3","java_major":25}}`),
+	}
+	if strings.HasSuffix(primaryAsset, ".zip") {
+		writeTestZip(t, archivePath, files)
+	} else {
+		writeTestTarGz(t, archivePath, files, false)
+	}
+	archiveBytes, err := os.ReadFile(archivePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	archiveSum := sha256.Sum256(archiveBytes)
+	archiveSHA := hex.EncodeToString(archiveSum[:])
+	sdkBytes := []byte(`{"schema":1,"build":{"game":"26.3","date":"2026-12-03"}}`)
+	sdkSum := sha256.Sum256(sdkBytes)
+	sdkSHA := hex.EncodeToString(sdkSum[:])
+
+	mirrorPub, mirrorPriv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherPub, _, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var srv *httptest.Server
+	var catBytes []byte
+	var catSig string
+	srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/releases.json":
+			_ = json.NewEncoder(w).Encode([]horizonGitHubRelease{{
+				TagName:     "nightly",
+				Name:        "Nightly 2026-11-22 · f1bb66f",
+				Prerelease:  true,
+				PublishedAt: "2026-11-22T21:01:10Z",
+				Assets: []struct {
+					Name string `json:"name"`
+					Size int64  `json:"size"`
+				}{{Name: primaryAsset, Size: 123}},
+			}})
+		case "/catalog.json":
+			_, _ = w.Write(catBytes)
+		case "/catalog.json.sig":
+			_, _ = w.Write([]byte(catSig))
+		case "/objects/" + archiveSHA:
+			_, _ = w.Write(archiveBytes)
+		case "/objects/" + sdkSHA:
+			_, _ = w.Write(sdkBytes)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	cat := horizonMirrorCatalog{
+		Format:   1,
+		Seq:      1,
+		IssuedAt: "2026-12-04T10:58:17Z",
+		Bases:    []string{srv.URL},
+		Releases: []horizonMirrorCatalogRelease{
+			{
+				Tag: "nightly-2026-12-03-8c40222-mirror.1",
+				Build: &horizonMirrorCatalogBuild{
+					Title:       "Nightly 2026-12-03 · 8c40222 (mirror build 1)",
+					PublishedAt: "2026-12-04T12:00:00Z",
+					Commit:      "8c402229c92778294e2a729623355f8427372a3c",
+				},
+				Files: []horizonMirrorCatalogFile{
+					{Name: primaryAsset, Path: "objects/" + archiveSHA, Size: int64(len(archiveBytes)), SHA256: archiveSHA},
+					{Name: "sdk.json", Path: "objects/" + sdkSHA, Size: int64(len(sdkBytes)), SHA256: sdkSHA},
+				},
+			},
+			{
+				Tag: "sdk-8c402229c92778294e2a729623355f8427372a3c",
+				Files: []horizonMirrorCatalogFile{
+					{Name: primaryAsset, Path: "objects/" + archiveSHA, Size: int64(len(archiveBytes)), SHA256: archiveSHA},
+				},
+			},
+		},
+	}
+	catBytes, err = json.Marshal(cat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	catSig = base64.StdEncoding.EncodeToString(ed25519.Sign(mirrorPriv, append([]byte(horizonCatalogDomainPrefix), catBytes...))) + "\n"
+
+	// Untrusted mirror key must refuse catalog and keep only releases.json builds.
+	badSvc, err := New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	badSvc.http = srv.Client()
+	badSvc.horizonTest = &horizonTestConfig{
+		apiURL:        srv.URL + "/releases.json",
+		downloadURL:   srv.URL,
+		catalogURL:    srv.URL + "/catalog.json",
+		catalogSigURL: srv.URL + "/catalog.json.sig",
+		mirrorKeys:    []ed25519.PublicKey{otherPub},
+	}
+	badRels, err := badSvc.HorizonReleases(context.Background(), true)
+	if err != nil {
+		t.Fatalf("HorizonReleases with untrusted catalog key should still return releases.json: %v", err)
+	}
+	if len(badRels) != 1 || badRels[0].BuildID != "nightly-2026-11-22-f1bb66f" {
+		t.Fatalf("expected untrusted catalog build to be rejected, got %+v", badRels)
+	}
+
+	// Trusted mirror key merges catalog build first (newest PublishedAt) and installs it end-to-end.
+	svc, err := New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.http = srv.Client()
+	svc.horizonTest = &horizonTestConfig{
+		apiURL:        srv.URL + "/releases.json",
+		downloadURL:   srv.URL,
+		catalogURL:    srv.URL + "/catalog.json",
+		catalogSigURL: srv.URL + "/catalog.json.sig",
+		mirrorKeys:    []ed25519.PublicKey{mirrorPub},
+	}
+	rels, err := svc.HorizonReleases(context.Background(), true)
+	if err != nil {
+		t.Fatalf("HorizonReleases with signed catalog: %v", err)
+	}
+	if len(rels) != 2 {
+		t.Fatalf("expected 2 merged releases, got %d: %+v", len(rels), rels)
+	}
+	if rels[0].BuildID != "nightly-2026-12-03-8c40222-mirror.1" || !rels[0].CatalogSigned || rels[0].Minecraft != "26.3" {
+		t.Fatalf("expected mirror catalog build first, got %+v", rels[0])
+	}
+	if rels[1].BuildID != "nightly-2026-11-22-f1bb66f" || rels[1].CatalogSigned {
+		t.Fatalf("expected releases.json nightly second, got %+v", rels[1])
+	}
+	rel, buildDir, err := svc.ensureHorizonBuild(context.Background(), rels[0].BuildID, "", func(string, int, int) {})
+	if err != nil {
+		t.Fatalf("ensureHorizonBuild(catalog build): %v", err)
+	}
+	if rel.BuildID != "nightly-2026-12-03-8c40222-mirror.1" || !horizonBuildInstalled(buildDir) {
+		t.Fatalf("unexpected installed catalog build: rel=%+v dir=%q", rel, buildDir)
+	}
+}
+
+func TestHorizonLiveOfficialChannel(t *testing.T) {
+	if os.Getenv("MCL_LIVE_HORIZON") == "" {
+		t.Skip("set MCL_LIVE_HORIZON=1 to run live dl.playhorizon.dev channel verification")
+	}
+	svc, err := New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	rels, err := svc.HorizonReleases(ctx, true)
+	if err != nil {
+		t.Fatalf("live HorizonReleases: %v", err)
+	}
+	if len(rels) == 0 {
+		t.Fatal("live HorizonReleases returned 0 builds")
+	}
+	for i, r := range rels {
+		t.Logf("release[%d] build=%s tag=%s mc=%s catalog=%v pub=%s url=%s", i, r.BuildID, r.ReleaseTag, r.Minecraft, r.CatalogSigned, r.PublishedAt, r.AssetURL)
+		digest, err := svc.horizonSignedDigest(ctx, r)
+		if err != nil {
+			t.Fatalf("live horizonSignedDigest(%s): %v", r.BuildID, err)
+		}
+		t.Logf("  verified sha256=%s", digest)
+	}
+	for _, kind := range []string{"mod", "shader", "resourcepack"} {
+		res, err := svc.Search(ctx, SearchQuery{Source: "horizon", Type: kind, Limit: 3})
+		if err != nil {
+			t.Fatalf("live Search(horizon, %s): %v", kind, err)
+		}
+		if res.Total == 0 || len(res.Projects) == 0 {
+			t.Fatalf("live Search(horizon, %s) returned 0 projects", kind)
+		}
+		p := res.Projects[0]
+		if !strings.HasPrefix(p.Icon, "https://dl.playhorizon.dev/mods/pages/") {
+			t.Fatalf("live %s icon not rewritten to dl.playhorizon.dev: %q", kind, p.Icon)
+		}
+		_, proj, ver, err := svc.horizonLookup(ctx, p.ID, "")
+		if err != nil {
+			t.Fatalf("live horizonLookup(%s): %v", p.ID, err)
+		}
+		dl, err := svc.verifyHorizonRegistryDownload(proj, ver)
+		if err != nil {
+			t.Fatalf("live verifyHorizonRegistryDownload(%s): %v", p.ID, err)
+		}
+		if !strings.HasPrefix(dl.URL, "https://dl.playhorizon.dev/mods/releases/") {
+			t.Fatalf("live %s download URL not rewritten to dl.playhorizon.dev: %q", kind, dl.URL)
+		}
+		t.Logf("kind=%s total=%d top=%s icon=%s dl=%s", kind, res.Total, p.ID, p.Icon, dl.URL)
+	}
+}
+
 func TestNeoForgeVersionPrefix(t *testing.T) {
 	cases := []struct {
 		mc     string

@@ -144,13 +144,14 @@ func (a *App) accountList(c *ui.Context) {
 			for _, account := range a.snapshot.Accounts {
 				ac := account
 				active := ac.ID == a.snapshot.ActiveAccount
-				bg, edge := ui.RGBA(255, 255, 255, .7), line
+				p := activePalette
+				bg, edge := settingsGlassControlBg(p, false), settingsGlassCardBorder(p)
 				if active {
-					bg, edge = accentSoft, accent.Alpha(.30)
+					bg, edge = p.AccentSurface, p.AccentBorder
 				}
-				ui.Row(c.Key("ac-"+ac.ID)).Label("账号行 "+ac.ID).FillWidth().Height(54*s).Padding(0, 16*s).Radius(radiusRow*s).Background(bg).Border(1, edge).Gap(12 * s).AlignItems(ui.Center).Children(func() {
+				ui.Row(c.Key("ac-"+ac.ID)).Label("账号行 "+ac.ID).FillWidth().Height(54*s).Padding(0, 16*s).Radius(radiusRow).Background(bg).Border(1, edge).Gap(12 * s).AlignItems(ui.Center).Children(func() {
 					a.headAvatar(c, &ac, 30*s, func() {
-						ui.Box(c).Size(30*s, 30*s).Radius(radiusChip*s).Background(panel).Border(1, line).Center().Shrink(0).Children(func() {
+						ui.Box(c).Size(30*s, 30*s).Radius(radiusBadge).Background(panel).Border(1, line).Center().Shrink(0).Children(func() {
 							ui.Icon(c, icons["account"]).Size(15*s, 15*s).TextColor(accent)
 						})
 					})
@@ -202,26 +203,27 @@ func (a *App) accountAddForm(c *ui.Context) {
 		}
 	}
 	const segPad, segGap = 4, 4
-	innerRadius := nestedRadius(radiusControl, segPad) * s
-	segRow := ui.Row(c.Key("auth-segment")).Label("账号登录方式").FillWidth().Padding(segPad * s).Gap(segGap * s).Radius(radiusControl * s).Background(ui.Hex("#eaeff7"))
+	p := activePalette
+	trackBg, trackBd := glassChoiceTrackColors(p)
+	innerRadius := radiusButton
+	segRow := ui.Row(c.Key("auth-segment")).Label("账号登录方式").FillWidth().Padding(segPad*s).Gap(segGap*s).Radius(radiusButton).Background(trackBg).Border(1, trackBd)
 	thumb := segRow.AnimateTo("thumb", float32(activeIndex), accountTabAnim)
-	segRow.Draw(func(p *ui.Painter, r ui.Rect) {
+	segRow.Draw(func(pt *ui.Painter, r ui.Rect) {
 		n := float32(len(tabs))
 		w := (r.W - 2*segPad*s - (n-1)*segGap*s) / n
 		box := ui.Rect{X: r.X + segPad*s + thumb*(w+segGap*s), Y: r.Y + segPad*s, W: w, H: r.H - 2*segPad*s}
-		p.Shadow(box, innerRadius, 0, 2*s, 6*s, 0, ui.RGBA(15, 23, 42, .10))
-		p.Fill(box, panel, innerRadius)
+		paintLiquidActivePill(pt, box, innerRadius, p, 1, false)
 	}).Children(func() {
 		for i, item := range tabs {
 			tab := item
 			active := i == activeIndex
 			// Label color crossfades with the thumb's distance from this tab.
 			near := 1 - min(1, abs32(thumb-float32(i)))
-			fg := mixColor(inkSecondary, accent, near)
+			fg := mixColor(p.TextMuted, p.Text, near)
 			b := ui.ButtonBase(c.Key("auth-" + tab.label)).Label(tab.label).Grow(1).Basis(0).MinWidth(0).Height(31 * s).Radius(innerRadius).AlignItems(ui.Center).Justify(ui.Center).Gap(8 * s).Disabled(a.dialogPending())
 			hover := ui.Transparent
 			if !active && b.Hovered() {
-				hover = ui.RGBA(255, 255, 255, .45)
+				hover = settingsGlassHoverBg(p)
 			}
 			b.Background(b.AnimateColor("bg", hover, fastAnim))
 			if b.Children(func() {
@@ -245,7 +247,7 @@ func (a *App) accountAddForm(c *ui.Context) {
 
 	// Framed Form Card for the selected authentication method
 	mode := normalizeAccountTab(a.accountTab)
-	ui.Column(c.Key("auth-form-"+mode)).FillWidth().Gap(16*s).Padding(20*s).Radius(radiusControl*s).Background(raised).Border(1, line).Transition(slideTransition(s, max(a.accountTabDir, -1), false)).Children(func() {
+	ui.Column(c.Key("auth-form-"+mode)).FillWidth().Gap(16*s).Padding(20*s).Radius(radiusCard).Background(raised).Border(1, line).Transition(a.surfaceEntrance(c, a.accountTabDir*motionSlide*s, 0)).Children(func() {
 		switch mode {
 		case "offline":
 			label(c, t.AccOfflineDesc)
@@ -267,7 +269,7 @@ func (a *App) accountAddForm(c *ui.Context) {
 				label(c, t.AccMSDesc).Grow(1)
 			})
 			if !a.snapshot.Services.Microsoft {
-				ui.Column(c).FillWidth().Gap(4*s).Padding(12*s).Radius(radiusChip*s).Background(panel).Border(1, line).Children(func() {
+				ui.Column(c).FillWidth().Gap(4*s).Padding(12*s).Radius(radiusControl).Background(panel).Border(1, line).Children(func() {
 					ui.Text(c, t.AccMSDisabled1).FontSize(typeCallout * s).FontWeight(600).TextColor(inkSecondary)
 					label(c, t.AccMSDisabled2).FontSize(typeCallout * s)
 				})
@@ -284,7 +286,7 @@ func (a *App) accountAddForm(c *ui.Context) {
 				})
 			} else {
 				label(c, t.AccMSCodePrompt)
-				ui.Row(c).FillWidth().Padding(16*s).Radius(radiusControl*s).Background(panel).Border(1, blue).Justify(ui.Center).Children(func() {
+				ui.Row(c).FillWidth().Padding(16*s).Radius(radiusControl).Background(panel).Border(1, blue).Justify(ui.Center).Children(func() {
 					ui.Text(c, a.device.UserCode).FontSize(typeHero * s).Bold().TextColor(accent).NoWrap()
 				})
 				ui.Row(c).Gap(12 * s).Children(func() {

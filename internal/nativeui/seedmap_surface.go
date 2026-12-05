@@ -49,7 +49,7 @@ func seedMapCoordinates(c *ui.Context, v launcher.SeedMapViewport, w, h, s, scal
 		if px < 110*s || px > w-58*s {
 			continue
 		}
-		ui.Box(c).Absolute().Left(px-27*s).Bottom(0).Width(54*s).Padding(4*s, 0).Radius(radiusChip * s).Background(panel.Alpha(.92)).Center().Children(func() { ui.Text(c, fmt.Sprintf("%d", x)).FontSize(typeCaption * s).TextColor(ink).SingleLine() })
+		ui.Box(c).Absolute().Left(px-27*s).Bottom(0).Width(54*s).Padding(4*s, 0).Radius(radiusBadge).Background(panel.Alpha(.92)).Center().Children(func() { ui.Text(c, fmt.Sprintf("%d", x)).FontSize(typeCaption * s).TextColor(ink).SingleLine() })
 	}
 	for z := first(startZ); z < startZ+v.Height*v.BlocksPerPixel; z += step {
 		_, pz := point(0, z)
@@ -57,7 +57,7 @@ func seedMapCoordinates(c *ui.Context, v launcher.SeedMapViewport, w, h, s, scal
 		if pz < 48*s || pz > h-38*s {
 			continue
 		}
-		ui.Box(c).Absolute().Right(0).Top(pz-9*s).Padding(4*s, 8*s).Radius(radiusChip * s).Background(panel.Alpha(.92)).Children(func() { ui.Text(c, fmt.Sprintf("%d", z)).FontSize(typeCaption * s).TextColor(ink).SingleLine() })
+		ui.Box(c).Absolute().Right(0).Top(pz-9*s).Padding(4*s, 8*s).Radius(radiusBadge).Background(panel.Alpha(.92)).Children(func() { ui.Text(c, fmt.Sprintf("%d", z)).FontSize(typeCaption * s).TextColor(ink).SingleLine() })
 	}
 }
 
@@ -68,7 +68,7 @@ func (a *App) seedMapPointCard(c *ui.Context, v *seedMapView) {
 	}
 	s := uiScale(c)
 	ui.Row(c).FillWidth().Gap(8 * s).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Size(15*s, 15*s).Radius(radiusMin * s).Background(ui.RGBA(p.Biome.Color.R, p.Biome.Color.G, p.Biome.Color.B, 1)).Shrink(0)
+		ui.Box(c).Size(15*s, 15*s).Radius(radiusMin).Background(ui.RGBA(p.Biome.Color.R, p.Biome.Color.G, p.Biome.Color.B, 1)).Shrink(0)
 		ui.Text(c, a.seedMapName("biome", p.Biome.ID, a.isEN())).FontSize(typeCallout * s).Bold().TextColor(ink).Grow(1).MinWidth(0).SingleLine()
 	})
 	ui.Text(c, fmt.Sprintf("X %d  Z %d", p.X, p.Z)).FontSize(typeCaption * s).TextColor(inkSecondary).SingleLine()

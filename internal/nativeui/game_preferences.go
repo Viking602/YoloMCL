@@ -56,6 +56,14 @@ func (a *App) keyBindingsDialog(c *ui.Context) {
 			a.loadGameSettingsBackups(g)
 		}
 	}
+	// Keep the tabs and footer stationary; the newly selected category is
+	// already interactive while it settles. Search edits keep the same body.
+	ui.Column(c.Key("preferences-category-" + g.tab)).FillWidth().Grow(1).MinHeight(0).Gap(16 * s).
+		Transition(a.surfaceEntrance(c, 0, 8*s)).Children(func() { a.gamePreferenceCategory(c, g) })
+}
+
+func (a *App) gamePreferenceCategory(c *ui.Context, g *keyBindingsState) {
+	s := uiScale(c)
 	if g.tab == "backups" {
 		a.gameSettingsBackupsView(c, g)
 		return
@@ -182,10 +190,11 @@ func (a *App) keyBindingGroups(c *ui.Context, g *keyBindingsState) {
 
 func (a *App) preferenceCard(c *ui.Context, id, title string, content func()) {
 	s := uiScale(c)
-	ui.Column(c.Key(id)).FillWidth().Radius(radiusControl*s).Background(ui.Hex("#ffffff")).Border(1, line).Children(func() {
+	p := activePalette
+	glass(ui.Column(c.Key(id)).FillWidth().Clip(), radiusCard, s).Children(func() {
 		if title != "" {
-			ui.Row(c).FillWidth().Padding(12*s, 16*s).Background(ui.Hex("#f5f7fc")).Radius(radiusControl * s).Children(func() {
-				ui.Text(c, title).FontSize(typeCallout * s).FontWeight(650).TextColor(inkSecondary).FillWidth().MinWidth(0)
+			ui.Row(c).FillWidth().Padding(12*s, 16*s).Background(p.Surface).Children(func() {
+				ui.Text(c, title).FontSize(typeCallout * s).FontWeight(650).TextColor(p.TextMuted).FillWidth().MinWidth(0)
 			})
 		}
 		content()
@@ -208,7 +217,7 @@ func (a *App) bindingSource(owned bool, source, value string) string {
 
 func (a *App) preferenceReset(c *ui.Context, id, name string, owned bool) bool {
 	s := uiScale(c)
-	e := ui.ButtonBase(c.Key("binding-inherit-"+id)).Label(a.L("keybindings.inherit")+" "+name).Size(30*s, 30*s).Radius(radiusChip * s).Center().Disabled(!owned || a.dialogPending())
+	e := ui.ButtonBase(c.Key("binding-inherit-"+id)).Label(a.L("keybindings.inherit")+" "+name).Size(30*s, 30*s).Radius(radiusButton).Center().Disabled(!owned || a.dialogPending())
 	e = tooltip(c, e, a.L("keybindings.inherit"))
 	if e.Hovered() {
 		e.Background(accentSoft)
@@ -239,7 +248,7 @@ func (a *App) keyBindingRow(c *ui.Context, g *keyBindingsState, row launcher.Key
 			if g.capture == row.ID {
 				caption = a.L("game_options.recording")
 			}
-			e := ui.ButtonBase(c.Key("binding-record-"+row.ID)).Label(a.L("game_options.record")+" "+controlName).Width(140*s).Height(34*s).Radius(radiusChip*s).Background(accentSoft).Border(1, accent.Alpha(.18)).Center().Disabled(a.dialogPending())
+			e := ui.ButtonBase(c.Key("binding-record-"+row.ID)).Label(a.L("game_options.record")+" "+controlName).Width(140*s).Height(34*s).Radius(radiusButton).Background(accentSoft).Border(1, accent.Alpha(.18)).Center().Disabled(a.dialogPending())
 			e.HandleInput(func(ev ui.InputEvent) bool { return a.captureBinding(g, row, ev) })
 			if e.Children(func() {
 				ui.Text(c, caption).FontSize(typeCallout * s).FontWeight(650).TextColor(accent).SingleLine().MinWidth(0)

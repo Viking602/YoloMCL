@@ -135,7 +135,11 @@ func atomicBytes(path string, b []byte, mode os.FileMode) error {
 	}
 	return os.Rename(tmp, path)
 }
-func (s *Service) settings() Settings { s.mu.Lock(); defer s.mu.Unlock(); return s.cfg.Settings }
+func (s *Service) settings() Settings {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.cfg.Settings.Clone()
+}
 func (s *Service) getRoot(id string) (Root, error) {
 	s.mu.Lock()
 	var found *Root
@@ -196,6 +200,6 @@ func (s *Service) SaveSettings(v Settings) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	draft := s.cfg.clone()
-	draft.Settings = v
+	draft.Settings = v.Clone()
 	return s.saveConfigLocked(draft)
 }

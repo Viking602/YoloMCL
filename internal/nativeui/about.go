@@ -13,7 +13,7 @@ import (
 func (a *App) aboutSettings(c *ui.Context) {
 	s := uiScale(c)
 	info := buildinfo.Current()
-	glass(ui.Column(c.Key("关于 YoloMCL 面板")).Label("关于 YoloMCL 面板").FillWidth().Padding(space3*s, settingPadX*s).Gap(12*s), radiusCard*s, s).Children(func() {
+	glass(ui.Column(c.Key("关于 YoloMCL 面板")).Label("关于 YoloMCL 面板").FillWidth().Padding(space3*s, settingPadX*s).Gap(12*s), radiusCard, s).Children(func() {
 		ui.Row(c).FillWidth().Gap(12 * s).AlignItems(ui.Center).Children(func() {
 			brandMark(c, 30*s)
 			ui.Text(c, "YoloMCL").Font("MCL Pixel").FontSize(typeTitle2 * s).TextColor(ink).NoWrap().Shrink(0)

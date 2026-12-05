@@ -21,12 +21,13 @@ type projectVersionListState struct {
 // pickerChip is one filter chip; selected chips are tinted, never toggles.
 func (a *App) pickerChip(c *ui.Context, key, text string, sel bool) bool {
 	s := uiScale(c)
-	b := ui.ButtonBase(c.Key("vchip-" + key)).Label(text).Height(26 * s).PaddingX(12 * s).Radius(radiusPill).Gap(4 * s).AlignItems(ui.Center).Shrink(0)
-	bg, fg, edge := ui.RGBA(255, 255, 255, .7), inkSecondary, line
+	p := activePalette
+	b := ui.ButtonBase(c.Key("vchip-" + key)).Label(text).Height(26 * s).PaddingX(12 * s).Radius(radiusButton).Gap(4 * s).AlignItems(ui.Center).Shrink(0).Cursor(ui.CursorPointer)
+	bg, fg, edge := settingsGlassControlBg(p, false), p.TextMuted, settingsGlassCardBorder(p)
 	if sel {
-		bg, fg, edge = accentSoft, accent, accent.Alpha(.4)
+		bg, fg, edge = p.AccentSurface, p.Accent, p.AccentBorder
 	} else if b.Hovered() {
-		bg = panel
+		bg = settingsGlassControlBg(p, true)
 	}
 	b.Background(b.AnimateColor("bg", bg, fastAnim)).Border(1, edge)
 	return b.Children(func() {
@@ -72,7 +73,7 @@ func (a *App) installVersions(c *ui.Context) {
 		}
 		// fixed-height list so filtering never moves the dialog
 		listH := float32(verRowH*verRows+4*(verRows-1)) * s
-		ui.Box(c.Key("ver-list")).FillWidth().Height(listH).Radius(radiusControl*s).Border(1, line).Background(ui.RGBA(255, 255, 255, .55)).Clip().Children(func() {
+		ui.Box(c.Key("ver-list")).FillWidth().Height(listH).Radius(radiusCard).Border(1, settingsGlassCardBorder(activePalette)).Background(settingsGlassTint(activePalette, 0.56, 0.44)).Clip().Children(func() {
 			switch {
 			case a.projectFetch.err != "":
 				if a.loadFailed(c, "project-versions-failed", failPanel, false) {
@@ -126,7 +127,7 @@ func (a *App) installVersions(c *ui.Context) {
 func (a *App) versionRow(c *ui.Context, v launcher.ProjectVersion, recommended bool) {
 	s := uiScale(c)
 	sel := v.ID == a.form.VersionID
-	b := ui.ButtonBase(c.Key("proj-ver-" + v.ID)).Label(v.Number).FillWidth().Height(verRowH * s).Shrink(0).PaddingX(12 * s).Radius(radiusControl * s).Gap(12 * s).AlignItems(ui.Center)
+	b := ui.ButtonBase(c.Key("proj-ver-" + v.ID)).Label(v.Number).FillWidth().Height(verRowH * s).Shrink(0).PaddingX(12 * s).Radius(radiusControl).Gap(12 * s).AlignItems(ui.Center)
 	bg, edge := ui.Transparent, ui.Transparent
 	if sel {
 		bg, edge = accentSoft, accent.Alpha(.5)

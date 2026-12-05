@@ -46,7 +46,7 @@ type numberDigitState struct {
 // Reserve rollNumber for the overview's large statistical counters.
 func (a *App) fadeNumber(c *ui.Context, key, text string, size float32, weight int, color ui.Color, alignEnd ...bool) ui.Element {
 	text = swappedContent(a, c, key, text, text)
-	width, height := c.MeasureText(0, ui.Span{Text: text, Font: uiSansFamily(), Features: "tnum", Size: size, Weight: weight})
+	width, height := measureTextCached(c, ui.Span{Text: text, Font: uiSansFamily(), Features: "tnum", Size: size, Weight: weight})
 	return a.contentBody(c, key).Label("动态数字 "+key).Size(width, height).Children(func() {
 		value := numText(c, text, size, color).FontWeight(weight).SingleLine().FillWidth()
 		if len(alignEnd) > 0 && alignEnd[0] {
@@ -72,8 +72,8 @@ func (a *App) rollNumber(c *ui.Context, key, text string, size float32, weight i
 	span := ui.Span{Text: "0", Font: uiSansFamily(), Features: "tnum", Size: size, Weight: weight}
 	digitWidth, height := state.digitWidth, state.height
 	if fresh || state.size != size || state.weight != weight || state.color != color || digitWidth == 0 {
-		digitWidth, height = c.MeasureText(0, span)
-		_, fullHeight := c.MeasureText(0, ui.Span{Text: text, Font: span.Font, Features: span.Features, Size: size, Weight: weight})
+		digitWidth, height = measureTextCached(c, span)
+		_, fullHeight := measureTextCached(c, ui.Span{Text: text, Font: span.Font, Features: span.Features, Size: size, Weight: weight})
 		height = max(height, fullHeight)
 		state.size, state.weight, state.color, state.digitWidth, state.height = size, weight, color, digitWidth, height
 	}
@@ -276,7 +276,7 @@ func numberLiteral(c *ui.Context, key string, index int, value string, span ui.S
 	measure := func(text string) float32 {
 		sp := span
 		sp.Text = "0" + text + "0"
-		w, _ := c.MeasureText(0, sp)
+		w, _ := measureTextCached(c, sp)
 		return max(0, w-2*digitWidth)
 	}
 	left := measure(value[:len(value)-len(strings.TrimLeft(value, " "))])
