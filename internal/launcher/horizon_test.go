@@ -934,6 +934,47 @@ func TestHorizonMirrorCatalogSignatureAndMerge(t *testing.T) {
 	}
 }
 
+func TestHorizonEmptyMirrorFallsBackAndFiltersEachSDKGame(t *testing.T) {
+	var fallbackEmpty atomic.Bool
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/mirror":
+			fmt.Fprint(w, "[]")
+		case "/github":
+			if fallbackEmpty.Load() {
+				fmt.Fprint(w, "[]")
+				return
+			}
+			fmt.Fprint(w, `[
+				{"tag_name":"v2","assets":[{"name":"horizon-windows-x64.zip"},{"name":"sdk.json"}]},
+				{"tag_name":"v1","assets":[{"name":"horizon-windows-x64.zip"},{"name":"sdk.json"}]}
+			]`)
+		case "/v2/sdk.json":
+			fmt.Fprint(w, `{"build":{"game":"26.4"}}`)
+		case "/v1/sdk.json":
+			fmt.Fprint(w, `{"build":{"game":"26.2"}}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	svc := &Service{http: srv.Client(), horizonTest: &horizonTestConfig{
+		apiURL: srv.URL + "/mirror", mirrorURL: srv.URL + "/github", downloadURL: srv.URL,
+		goos: "windows", goarch: "amd64",
+	}}
+	for game, want := range map[string]string{"26.4": "v2", "26.2": "v1"} {
+		got, err := svc.LoaderVersions(t.Context(), "horizon", game)
+		if err != nil || !slices.Equal(got, []string{want}) {
+			t.Fatalf("builds for %s = %v, %v; want %s", game, got, err, want)
+		}
+	}
+	fallbackEmpty.Store(true)
+	got, err := svc.HorizonReleases(t.Context(), true)
+	if err != nil || len(got) != 2 {
+		t.Fatalf("empty refresh lost previous builds: %v, %v", got, err)
+	}
+}
+
 func TestHorizonLiveOfficialChannel(t *testing.T) {
 	if os.Getenv("MCL_LIVE_HORIZON") == "" {
 		t.Skip("set MCL_LIVE_HORIZON=1 to run live dl.playhorizon.dev channel verification")

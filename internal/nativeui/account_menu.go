@@ -16,7 +16,7 @@ func (a *App) accountEntry(c *ui.Context) {
 	if ac := a.account(); ac != nil {
 		tip = ac.Name + "   " + a.accountKindTag(*ac)
 	}
-	b := tooltip(c, ui.ButtonBase(c.Key("account-menu")).Label(t.SideAccountManage), tip).Height(28).PaddingX(8 * s).Gap(7 * s).AlignItems(ui.Center).Shrink(0).Cursor(ui.CursorPointer)
+	b := tooltip(c, ui.ButtonBase(c.Key("account-menu")).Label(t.SideAccountManage), tip).Height(28 * s).PaddingX(8 * s).Gap(7 * s).AlignItems(ui.Center).Shrink(0).Cursor(ui.CursorPointer)
 	bg := settingsGlassControlBg(p, b.Hovered() || a.accountMenuOpen)
 	applySmoothSurface(b, radiusButton, b.AnimateColor("bg", bg, fastAnim), p.Border, 1)
 	if b.Children(func() {

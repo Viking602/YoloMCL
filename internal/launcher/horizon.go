@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -800,25 +801,17 @@ func (s *Service) horizonReleases(ctx context.Context, forceNetwork bool) ([]Hor
 		catalogRels, catalogErr = s.fetchHorizonMirrorCatalog(ctx, ep, primaryAsset, fallbackAsset)
 	}
 
-	var releases []HorizonRelease
-	var fetchErr error
-	if len(primaryRels) > 0 || len(catalogRels) > 0 || (primaryErr == nil && ep.primaryAPIURL != "") {
-		releases = mergeHorizonReleaseLists(catalogRels, primaryRels)
-	} else {
-		fetchErr = primaryErr
-		if fetchErr == nil {
-			fetchErr = catalogErr
-		}
-		if ep.fallbackAPIURL != "" && ep.fallbackAPIURL != ep.primaryAPIURL {
-			var raw []horizonGitHubRelease
-			if fbErr := s.jsonRequest(ctx, "GET", ep.fallbackAPIURL, nil, headers, &raw); fbErr == nil {
-				releases = parseHorizonReleases(raw, primaryAsset, fallbackAsset, ep.fallbackDownloadBase)
-				fetchErr = nil
-			}
+	releases := mergeHorizonReleaseLists(catalogRels, primaryRels)
+	var fallbackErr error
+	if len(releases) == 0 && ep.fallbackAPIURL != "" && ep.fallbackAPIURL != ep.primaryAPIURL {
+		var raw []horizonGitHubRelease
+		fallbackErr = s.jsonRequest(ctx, "GET", ep.fallbackAPIURL, nil, headers, &raw)
+		if fallbackErr == nil {
+			releases = parseHorizonReleases(raw, primaryAsset, fallbackAsset, ep.fallbackDownloadBase)
 		}
 	}
 
-	if fetchErr != nil {
+	if len(releases) == 0 {
 		s.horizonMu.Lock()
 		if s.horizonCache != nil && len(s.horizonCache.releases) > 0 {
 			cached := slices.Clone(s.horizonCache.releases)
@@ -826,24 +819,41 @@ func (s *Service) horizonReleases(ctx context.Context, forceNetwork bool) ([]Hor
 			return cached, nil
 		}
 		s.horizonMu.Unlock()
-		return nil, fetchErr
-	}
-	if len(releases) > 0 && releases[0].HasSDKJSON {
-		if game := s.fetchHorizonSDKGame(ctx, releases[0]); game != "" {
-			for i := range releases {
-				releases[i].Minecraft = game
+		for _, err := range []error{primaryErr, catalogErr, fallbackErr} {
+			if err != nil {
+				return nil, err
 			}
 		}
+		return nil, horizonErr("未找到当前平台可用的 Horizon 发布版本", "No Horizon release available for this platform")
 	}
+	s.resolveHorizonSDKGames(ctx, releases)
 	s.horizonMu.Lock()
 	s.horizonCache = &horizonReleaseCache{at: time.Now(), releases: slices.Clone(releases)}
 	s.horizonMu.Unlock()
 	return releases, nil
 }
 
-func (s *Service) fetchHorizonSDKGame(ctx context.Context, rel HorizonRelease) string {
+// Resolve each build's SDK independently within one metadata timeout.
+func (s *Service) resolveHorizonSDKGames(ctx context.Context, releases []HorizonRelease) {
 	sdkCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
+	workers := min(4, len(releases))
+	var wg sync.WaitGroup
+	for worker := range workers {
+		wg.Go(func() {
+			for i := worker; i < len(releases) && sdkCtx.Err() == nil; i += workers {
+				if releases[i].HasSDKJSON {
+					if game := s.fetchHorizonSDKGame(sdkCtx, releases[i]); game != "" {
+						releases[i].Minecraft = game
+					}
+				}
+			}
+		})
+	}
+	wg.Wait()
+}
+
+func (s *Service) fetchHorizonSDKGame(ctx context.Context, rel HorizonRelease) string {
 	sdkURL := rel.SDKURL
 	if sdkURL == "" {
 		base := rel.DownloadBase
@@ -852,7 +862,7 @@ func (s *Service) fetchHorizonSDKGame(ctx context.Context, rel HorizonRelease) s
 		}
 		sdkURL = horizonAssetURL(base, rel.ReleaseTag, "sdk.json")
 	}
-	b, err := s.fetchSmallBytes(sdkCtx, sdkURL, 1<<20)
+	b, err := s.fetchSmallBytes(ctx, sdkURL, 1<<20)
 	if err != nil {
 		return ""
 	}
