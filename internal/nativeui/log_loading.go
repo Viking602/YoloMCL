@@ -44,7 +44,7 @@ func (a *App) loadLogs() {
 		}
 		*lv = logViewState{gen: lv.gen, key: key, file: file, follow: !report, levels: f.levels, query: f.query, recent: lv.recent, recentKey: lv.recentKey, recentAt: lv.recentAt}
 		if report {
-			if tr := scrollTracks[a.logScrollKey()]; tr != nil {
+			if tr := a.scrollTracks[a.logScrollKey()]; tr != nil {
 				tr.st.Y = 0
 			}
 		}
@@ -131,7 +131,7 @@ func (a *App) loadOlderLogs() {
 			lv.ver++
 			// Rebase the current viewport on the same old line after the new
 			// variable-height prefix is measured on the next frame.
-			if tr := scrollTracks[a.logScrollKey()]; tr != nil {
+			if tr := a.scrollTracks[a.logScrollKey()]; tr != nil {
 				lv.prependLine, lv.prependOffset = oldLine+len(older), tr.st.Y-oldY
 				lv.prepended = true
 			}

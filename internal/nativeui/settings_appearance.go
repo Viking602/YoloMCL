@@ -657,11 +657,7 @@ func (a *App) settingsFontPickerControl(c *ui.Context, p palette, codeOnly bool)
 
 					listH := min(float32(280), float32(len(rows))*34+12)
 					listKey := keyPrefix + "-list"
-					track := scrollTracks[listKey]
-					if track == nil {
-						track = &scrollTrack{}
-						scrollTracks[listKey] = track
-					}
+					track := windowScrollTracks(c).track(listKey)
 					list := ui.List(c.Key(listKey), listState, len(rows)).
 						TrackScroll(&track.st).
 						FillWidth().Height(listH).Padding(6, 12, 6, 6).Gap(2)

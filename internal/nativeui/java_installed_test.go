@@ -16,7 +16,6 @@ func javaInstalledFixture(t *testing.T, lang string, width, height int, managed 
 	if err := loadAssets(); err != nil {
 		t.Fatal(err)
 	}
-	delete(scrollTracks, "java-list")
 	a := &App{javaScannedOnce: true}
 	a.OverrideLanguage(lang)
 	for i, major := range []int{26, 25, 21, 21} {

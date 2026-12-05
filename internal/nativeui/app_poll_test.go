@@ -193,6 +193,21 @@ func TestSnapshotObserver(t *testing.T) {
 	}
 }
 
+func TestScrollAreaReleasesClosedWindow(t *testing.T) {
+	window := func() weak.Pointer[ui.Tester] {
+		tt := ui.NewTester(func(c *ui.Context) {
+			scrollArea(c, "closed-window").Fill().Children(func() {
+				ui.Box(c).Height(300)
+			})
+		}, 100, 100)
+		return weak.Make(tt)
+	}()
+	runtime.GC()
+	if window.Value() != nil {
+		t.Fatal("the scroll handle retained the closed window")
+	}
+}
+
 func TestSnapshotObserverReleasesRemovedPacks(t *testing.T) {
 	var observer snapshotObserver
 	keep := launcher.Instance{Pack: &launcher.PackLock{Name: "keep"}, PackUpdate: &launcher.PackUpdateInfo{HasUpdate: true}}

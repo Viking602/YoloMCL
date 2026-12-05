@@ -28,7 +28,7 @@ func TestSplitListScrollsHeroStays(t *testing.T) {
 			if !ok || !ok2 {
 				t.Fatal("hero / directory picker missing")
 			}
-			track := scrollTracks["inst-list-scroll"]
+			track := a.scrollTracks["inst-list-scroll"]
 			if track == nil || track.st.MaxY < 160 {
 				t.Fatal("fixture needs a scrollable version list")
 			}

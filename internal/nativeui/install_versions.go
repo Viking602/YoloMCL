@@ -296,11 +296,7 @@ func (a *App) installVersionRail(c *ui.Context, railW float32) {
 					}
 					a.installVerScrollPending = false
 				}
-				track := scrollTracks["install-mc-list"]
-				if track == nil {
-					track = &scrollTrack{}
-					scrollTracks["install-mc-list"] = track
-				}
+				track := windowScrollTracks(c).track("install-mc-list")
 				list := ui.List(c.Key("install-mc-list"), &a.installVerList, len(items)).
 					ItemKey(func(i int) any { return items[i].ID }).TrackScroll(&track.st).
 					Grow(1).MinHeight(0).FillWidth().Padding(8*s, 12*s, 16*s, 12*s).Gap(4 * s)

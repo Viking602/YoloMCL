@@ -88,7 +88,7 @@ func (a *App) gamePreferenceCategory(c *ui.Context, g *keyBindingsState) {
 		filter := strings.Join([]string{g.tab, g.mod, g.scope, g.query}, "\x00")
 		list := scrollArea(c, "preferences-list").Label(a.L("game_options.list")).FillWidth().Grow(1).MinHeight(0).Padding(4*s, 8*s, 8*s, 4*s).Gap(12 * s)
 		if filter != g.listFilter {
-			scrollTracks["preferences-list"].st.Y = 0
+			windowScrollTracks(c)["preferences-list"].st.Y = 0
 			g.listFilter = filter
 			g.capture = ""
 		}

@@ -76,7 +76,7 @@ func selectBoxChoices(c *ui.Context, key, labelText string, selected *string, ch
 		scrollKey := "select-scroll-" + key + "-" + labelText
 		selectOptionsScroll(c, scrollKey, sel.Trigger, choices.count).Children(func() {
 			ui.Column(c).FillWidth().MinWidth(0).Gap(space1 * s).Children(func() {
-				choices.build(sel, labelText, s, scrollTracks[scrollKey].st.Y, func(item ui.Element, option, title string) {
+				choices.build(sel, labelText, s, windowScrollTracks(c)[scrollKey].st.Y, func(item ui.Element, option, title string) {
 					isSelected := option == *selected
 					item, fgCol := selectOptionStyle(item, isSelected, s)
 					item.Children(func() {

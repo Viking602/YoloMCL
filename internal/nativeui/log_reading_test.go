@@ -26,7 +26,6 @@ func logReadingTester(t *testing.T, raw []string) (*App, *ui.Tester) {
 	a.instTab = "logs"
 	a.logSess = logSessions{polled: time.Now().Add(time.Hour)}
 	a.logView = logViewState{key: "file:report.txt", file: "report.txt", lines: parseLogLines(raw, "")}
-	delete(scrollTracks, "log-scroll")
 	tt.Frame()
 	tt.Advance(300 * time.Millisecond)
 	return a, tt
@@ -80,7 +79,7 @@ func TestExpandedStackWrapsAndKeepsItsStartVisible(t *testing.T) {
 	row, _ := tt.Find("日志行 41")
 	snapshotUI(t, tt, "stack-expanded-debug")
 	if !ok || text.X-frame.X > 35 || row.H <= logRowHeight*a.lastScale || text.Y+text.H > row.Y+row.H+1 {
-		t.Fatalf("stack is indented or clipped: %+v %+v frame=%+v; follow=%v scroll=%+v open=%v vis=%d", row, text, frame, a.logView.follow, scrollTracks[a.logScrollKey()].st, a.logView.open, len(a.logView.vis))
+		t.Fatalf("stack is indented or clipped: %+v %+v frame=%+v; follow=%v scroll=%+v open=%v vis=%d", row, text, frame, a.logView.follow, a.scrollTracks[a.logScrollKey()].st, a.logView.open, len(a.logView.vis))
 	}
 	if head.Y < frame.Y-1 || head.Y > frame.Y+30 || a.logView.follow {
 		t.Fatalf("expansion lost its beginning: %+v, frame=%+v follow=%v", head, frame, a.logView.follow)

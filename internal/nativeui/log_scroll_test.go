@@ -34,9 +34,6 @@ func TestOnlyLogLinesScroll(t *testing.T) {
 						}
 						a.logView.key, a.logView.file, a.logView.start = "sess:second", "", 0
 					}
-					delete(scrollTracks, "page-scroll-home-logs")
-					delete(scrollTracks, "dialog-content-logs")
-					delete(scrollTracks, a.logScrollKey())
 					tt.SetSize(size[0], size[1])
 					tt.Frame()
 					tt.Advance(400 * time.Millisecond)
@@ -56,7 +53,7 @@ func TestOnlyLogLinesScroll(t *testing.T) {
 					if !ok || frame.H < 60 || frame.Y+frame.H > float32(size[1]) {
 						t.Fatalf("log viewport escaped the window: %+v", frame)
 					}
-					track := scrollTracks[a.logScrollKey()]
+					track := a.scrollTracks[a.logScrollKey()]
 					if track == nil || track.st.MaxY <= 0 {
 						t.Fatal("log lines must be scrollable")
 					}
@@ -79,7 +76,7 @@ func TestOnlyLogLinesScroll(t *testing.T) {
 							t.Fatalf("scrolling moved %s: %+v -> %+v", label, want, got)
 						}
 					}
-					if scrollTracks["page-scroll-home-logs"] != nil || scrollTracks["dialog-content-logs"] != nil {
+					if a.scrollTracks["page-scroll-home-logs"] != nil || a.scrollTracks["dialog-content-logs"] != nil {
 						t.Fatal("logs still have an outer scroll container")
 					}
 					snapshotUI(t, tt, fmt.Sprintf("fixed-log-%dx%d-dialog-%v-%s", size[0], size[1], dialog, kind))

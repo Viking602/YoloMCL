@@ -39,7 +39,7 @@ func (a *App) preferences(c *ui.Context) {
 	ui.Column(c.Key("settings-layout")).Grow(1).MinHeight(0).FillWidth().Children(func() {
 		header := ui.Box(c.Key("settings-header")).Label("设置固定标题栏").FillWidth().Padding(18*s, pageGutter*s, 16*s).Shrink(0)
 		target := float32(0)
-		if track := scrollTracks["settings-scroll"]; track != nil && track.st.Y > 1 {
+		if track := a.scrollTracks["settings-scroll"]; track != nil && track.st.Y > 1 {
 			target = 1
 		}
 		edge := header.AnimateTo("scroll-edge", target, motionFast)

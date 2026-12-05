@@ -19,6 +19,7 @@ func uiScale(c *ui.Context) float32 {
 }
 
 func (a *App) View(c *ui.Context) {
+	a.scrollTracks = windowScrollTracks(c)
 	a.frameSerial.Add(1)
 	a.drainEvents()
 	a.reconcileSeedMap()

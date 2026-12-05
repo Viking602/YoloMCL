@@ -29,6 +29,7 @@ func rootPickerFixture(t testing.TB, n int) (*App, *ui.Tester) {
 	}
 	a.snapshot.ActiveRoot = a.snapshot.Instances[n-1].ID
 	tt := ui.NewTester(func(c *ui.Context) {
+		a.scrollTracks = windowScrollTracks(c)
 		c.SetTheme(theme)
 		ui.Column(c).Fill().Background(bg).Justify(ui.End).Children(func() { a.rootPicker(c) })
 	}, 340, 320)
@@ -175,7 +176,7 @@ func BenchmarkRootPickerJump(b *testing.B) {
 				b.Fatal(err)
 			}
 			tt.Advance(300 * time.Millisecond)
-			scroll := scrollTracks["select-scroll-root-picker-"+label]
+			scroll := a.scrollTracks["select-scroll-root-picker-"+label]
 			if scroll == nil || scroll.st.MaxY < 1 {
 				b.Fatal("popup is not scrollable")
 			}

@@ -35,15 +35,26 @@ type scrollTrack struct {
 	lastY float32
 }
 
-var scrollTracks = map[string]*scrollTrack{}
+// ScrollState embeds a handle bound to its window. Keep these handles on the
+// root so pages can restore their position without retaining closed windows.
+type scrollRegistry map[string]*scrollTrack
+
+func windowScrollTracks(c *ui.Context) scrollRegistry {
+	return *ui.Local(c.Root(), "scroll-tracks", func() scrollRegistry { return make(scrollRegistry) })
+}
+
+func (tracks scrollRegistry) track(key string) *scrollTrack {
+	tr := tracks[key]
+	if tr == nil {
+		tr = &scrollTrack{}
+		tracks[key] = tr
+	}
+	return tr
+}
 
 // scrollArea is ui.Scroll with the shared overlay scroll bar.
 func scrollArea(c *ui.Context, key string) ui.Element {
-	tr := scrollTracks[key]
-	if tr == nil {
-		tr = &scrollTrack{}
-		scrollTracks[key] = tr
-	}
+	tr := windowScrollTracks(c).track(key)
 	e := ui.Scroll(c.Key(key)).TrackScroll(&tr.st)
 	return overlayScrollbar(e, tr)
 }

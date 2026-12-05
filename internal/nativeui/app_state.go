@@ -15,6 +15,7 @@ import (
 // App owns the native window state and marshals background results onto the
 // UI thread. Use New to initialize services, queues and cancellation.
 type App struct {
+	scrollTracks    scrollRegistry
 	frameSerial     atomic.Uint64 // main-thread frames observed by idle maintenance
 	uiUpdatePending atomic.Bool   // at most one main-thread callback for queued results
 	cacheRelease    atomic.Uint64 // detached caches awaiting idle reclamation

@@ -128,11 +128,7 @@ func (a *App) instanceVirtualList(c *ui.Context, r *launcher.Instance, data *ins
 			}
 		}
 	}
-	track := scrollTracks["inst-list-scroll"]
-	if track == nil {
-		track = &scrollTrack{}
-		scrollTracks["inst-list-scroll"] = track
-	}
+	track := windowScrollTracks(c).track("inst-list-scroll")
 	list := ui.List(c.Key("inst-list-scroll"), &a.instRows, len(rows)).
 		ItemKey(func(i int) any { return rows[i].key }).TrackScroll(&track.st).
 		Grow(1).MinHeight(0).FillWidth().Padding(4*s, 12*s, 16*s).Gap(4 * s)

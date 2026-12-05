@@ -167,7 +167,7 @@ func (a *App) logFrame(c *ui.Context, sk string) {
 		}
 		body.Children(func() {
 			area := scrollArea(c, sk).Fill().Padding(8*s, 0)
-			tr := scrollTracks[sk]
+			tr := a.scrollTracks[sk]
 			if tr != nil {
 				// Follow stays on unless the user scrolls up: a jump caused by
 				// the content shrinking (a reload, a filter) re-pins instead.
@@ -250,7 +250,7 @@ func (a *App) logFrame(c *ui.Context, sk string) {
 func (a *App) logJumpLatest() {
 	lv := &a.logView
 	lv.follow = true
-	if tr := scrollTracks[a.logScrollKey()]; tr != nil {
+	if tr := a.scrollTracks[a.logScrollKey()]; tr != nil {
 		tr.st.Y = tr.st.MaxY
 		lv.setY = tr.st.Y
 	}
@@ -263,7 +263,7 @@ func (a *App) logGoHit(viewRows int) {
 		return
 	}
 	lv.follow = false
-	if tr := scrollTracks[a.logScrollKey()]; tr != nil {
+	if tr := a.scrollTracks[a.logScrollKey()]; tr != nil {
 		rowH := logRowH(a)
 		y := float32(lv.hits[lv.match]) * rowH
 		if len(lv.offsets) > lv.hits[lv.match] {
