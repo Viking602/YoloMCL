@@ -64,6 +64,20 @@ func TestAtelierGraphiteThemeAndSystemFontsSettleZeroFPS(t *testing.T) {
 	}
 }
 
+func TestGraphiteSystemAppearanceFollowsDesktopChanges(t *testing.T) {
+	a := &App{}
+	a.settings.Appearance = "system"
+	tt := ui.NewTesterWith(func(c *ui.Context) { a.applyTheme(c) }, 100, 100, ui.TesterOptions{Dark: true})
+	if !a.framePalette.Dark {
+		t.Fatal("system appearance ignored the dark desktop at startup")
+	}
+	tt.SetDark(false)
+	tt.Frame()
+	if a.framePalette.Dark {
+		t.Fatal("system appearance retained dark colors after the desktop switched to light")
+	}
+}
+
 func TestAtelierPureWhiteLiquidGlassAndWallpaperSettleZeroFPS(t *testing.T) {
 	a, tt := acctTester(t, "zh-CN", 1280, 800)
 	a.closeDialog()

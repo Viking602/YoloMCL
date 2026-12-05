@@ -202,12 +202,6 @@ var (
 	smoothValuesPool    sync.Pool
 )
 
-func init() {
-	// Pre-warm shader compilation at package init so Direct3D 11 compiles or
-	// loads cached DXBC asynchronously before the first window frame.
-	ensureSmoothSurfaceShader()
-}
-
 func ensureSmoothSurfaceShader() *shader.Shader {
 	smoothSurfaceOnce.Do(func() {
 		s := shader.MustCompile(smoothSurfaceShaderSrc)

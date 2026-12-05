@@ -14,7 +14,7 @@ import (
 func runDesktop(o options) error {
 	mygo.App.SetName("YoloMCL")
 	mygo.App.SetLanguages(nativeui.LangEN, nativeui.LangZH)
-	mygo.Theme.SetSource(mygo.ThemeLight)
+	mygo.Theme.SetSource(mygo.ThemeSystem)
 	mygo.App.WhenReady(func() {
 		// Font registration must follow native application initialization.
 		nativeui.PreloadAssets()

@@ -37,7 +37,12 @@ var brandLogos = map[int]*ui.Bitmap{}
 // launcher's configuration. New joins loadOnce and reports any error before
 // the first view can use the fonts, images or theme. No window is touched.
 func PreloadAssets() {
-	preloadOnce.Do(func() { go func() { _ = loadAssets() }() })
+	preloadOnce.Do(func() {
+		go func() {
+			ensureSmoothSurfaceShader()
+			_ = loadAssets()
+		}()
+	})
 }
 
 // BrandIconPNG is the 256 px app icon for the window and taskbar.
