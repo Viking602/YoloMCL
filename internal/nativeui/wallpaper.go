@@ -614,7 +614,13 @@ func (a *App) loadWallpaperAsync(key string, load func()) {
 		wallpaperCacheMu.Lock()
 		delete(wallpaperLoading, key)
 		wallpaperCacheMu.Unlock()
-		a.post(func() {})
+		a.post(func() {
+			// The frame theme may still contain the preview (or no image)
+			// from the first frame that requested this wallpaper.
+			if a.themeCache.key.wallpaper == key {
+				a.themeCache.valid = false
+			}
+		})
 	}()
 }
 
