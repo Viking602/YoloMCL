@@ -3,15 +3,64 @@ package nativeui
 import (
 	"cmp"
 	"fmt"
-	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Viking602/YoloMCL/internal/launcher"
 )
+
+type cachedProjectVersions struct {
+	// Source slice fingerprint (pointer of element 0 + len + boundary IDs).
+	dataPtr    *launcher.ProjectVersion
+	dataLen    int
+	firstID    string
+	lastID     string
+	mcVersions []string
+	loaders    []string
+
+	// Filtered-view key.
+	visValid   bool
+	filter     verFilter
+	query      string
+	showAll    bool
+	projType   string
+	instMC     string
+	instLoader string
+	visible    []launcher.ProjectVersion
+
+	// Recommended-version key.
+	recValid    bool
+	recProjType string
+	recInstMC   string
+	recInstLoad string
+	recommended string
+}
+
+func (a *App) ensureProjectVersionMeta() *cachedProjectVersions {
+	cv := &a.projectVerCache
+	var ptr *launcher.ProjectVersion
+	var firstID, lastID string
+	n := len(a.projectVersions)
+	if n > 0 {
+		ptr = &a.projectVersions[0]
+		firstID = a.projectVersions[0].ID
+		lastID = a.projectVersions[n-1].ID
+	}
+	if cv.dataPtr == ptr && cv.dataLen == n && cv.firstID == firstID && cv.lastID == lastID && (n == 0 || cv.mcVersions != nil) {
+		return cv
+	}
+	*cv = cachedProjectVersions{
+		dataPtr:    ptr,
+		dataLen:    n,
+		firstID:    firstID,
+		lastID:     lastID,
+		mcVersions: mcVersionsOf(a.projectVersions),
+		loaders:    loadersOf(a.projectVersions),
+	}
+	return cv
+}
 
 type verFilter struct {
 	key        string
@@ -34,44 +83,62 @@ func mcVersionsOf(vs []launcher.ProjectVersion) []string {
 	return out
 }
 
-var versionTokens = regexp.MustCompile(`[0-9]+|[^0-9]+`)
-
 // Natural ordering includes the qualifier's number: snapshot-10 > snapshot-5,
-// rc2 > rc1, and a final release follows its pre-releases.
+// rc2 > rc1, and a final release follows its pre-releases. Zero-allocation scanner.
 func compareMC(x, y string) int {
-	xs, ys := versionTokens.FindAllString(x, -1), versionTokens.FindAllString(y, -1)
-	for i := 0; i < min(len(xs), len(ys)); i++ {
-		xn, xe := strconv.Atoi(xs[i])
-		yn, ye := strconv.Atoi(ys[i])
-		if xe == nil && ye == nil {
+	nextToken := func(s string, pos int) (tok string, num int, isNum bool, next int) {
+		if pos >= len(s) {
+			return "", 0, false, pos
+		}
+		if s[pos] >= '0' && s[pos] <= '9' {
+			end := pos
+			n := 0
+			for end < len(s) && s[end] >= '0' && s[end] <= '9' {
+				n = n*10 + int(s[end]-'0')
+				end++
+			}
+			return s[pos:end], n, true, end
+		}
+		end := pos
+		for end < len(s) && (s[end] < '0' || s[end] > '9') {
+			end++
+		}
+		return s[pos:end], 0, false, end
+	}
+	phase := func(s string) int {
+		switch {
+		case strings.HasPrefix(s, "-rc"):
+			return 3
+		case strings.HasPrefix(s, "-pre"):
+			return 2
+		case strings.HasPrefix(s, "-snapshot"):
+			return 1
+		}
+		return 0
+	}
+	xi, yi := 0, 0
+	for xi < len(x) && yi < len(y) {
+		xt, xn, xNum, nx := nextToken(x, xi)
+		yt, yn, yNum, ny := nextToken(y, yi)
+		xi, yi = nx, ny
+		if xNum && yNum {
 			if n := cmp.Compare(xn, yn); n != 0 {
 				return n
 			}
-		} else if n := strings.Compare(xs[i], ys[i]); n != 0 {
-			phase := func(s string) int {
-				switch {
-				case strings.HasPrefix(s, "-rc"):
-					return 3
-				case strings.HasPrefix(s, "-pre"):
-					return 2
-				case strings.HasPrefix(s, "-snapshot"):
-					return 1
-				}
-				return 0
-			}
-			if xp, yp := phase(xs[i]), phase(ys[i]); xp > 0 && yp > 0 && xp != yp {
+		} else if n := strings.Compare(xt, yt); n != 0 {
+			if xp, yp := phase(xt), phase(yt); xp > 0 && yp > 0 && xp != yp {
 				return cmp.Compare(xp, yp)
 			}
 			return n
 		}
 	}
-	if len(xs) < len(ys) && strings.HasPrefix(ys[len(xs)], "-") {
+	if xi >= len(x) && yi < len(y) && y[yi] == '-' {
 		return 1
 	}
-	if len(ys) < len(xs) && strings.HasPrefix(xs[len(ys)], "-") {
+	if yi >= len(y) && xi < len(x) && x[xi] == '-' {
 		return -1
 	}
-	return cmp.Compare(len(xs), len(ys))
+	return cmp.Compare(len(x)-xi, len(y)-yi)
 }
 
 func loadersOf(vs []launcher.ProjectVersion) []string {
@@ -142,8 +209,20 @@ func (a *App) filterForInstance() {
 }
 
 func (a *App) visibleVersions() []launcher.ProjectVersion {
+	cv := a.ensureProjectVersionMeta()
 	f := a.verFilter
 	q := strings.ToLower(strings.TrimSpace(a.projectVersionFilter))
+	projType, instMC, instLoader := "", "", ""
+	if a.project != nil {
+		projType = a.project.Type
+	}
+	if g := a.gameVersion(); g != nil {
+		instMC, instLoader = g.Minecraft, g.Loader
+	}
+	if cv.visValid && cv.filter == f && cv.query == q && cv.showAll == a.projShowAll &&
+		cv.projType == projType && cv.instMC == instMC && cv.instLoader == instLoader {
+		return cv.visible
+	}
 	var out []launcher.ProjectVersion
 	for _, v := range a.projectVersions {
 		if (f.mc != "" && !slices.Contains(v.GameVersions, f.mc)) ||
@@ -155,14 +234,19 @@ func (a *App) visibleVersions() []launcher.ProjectVersion {
 		}
 		out = append(out, v)
 	}
+	cv.visValid = true
+	cv.filter, cv.query, cv.showAll = f, q, a.projShowAll
+	cv.projType, cv.instMC, cv.instLoader = projType, instMC, instLoader
+	cv.visible = out
 	return out
 }
 
 func (a *App) projectFilterControls(c *ui.Context) {
 	s, f := uiScale(c), &a.verFilter
+	cv := a.ensureProjectVersionMeta()
 	ui.Row(c.Key("project-filters")).Label("项目版本筛选").FillWidth().Gap(12 * s).Children(func() {
 		ui.Box(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
-			if a.projectMinecraftChoice(c, mcVersionsOf(a.projectVersions)) {
+			if a.projectMinecraftChoice(c, cv.mcVersions) {
 				a.projShowAll = true
 				// An instance's default loader must not hide every file when
 				// browsing a Minecraft version that predates that loader.
@@ -173,7 +257,7 @@ func (a *App) projectFilterControls(c *ui.Context) {
 				}
 			}
 		})
-		if ls := loadersOf(a.projectVersions); len(ls) > 0 || a.project.Type == "mod" {
+		if ls := cv.loaders; len(ls) > 0 || a.project.Type == "mod" {
 			if f.loader != "" && !slices.Contains(ls, f.loader) {
 				ls = append(ls, f.loader)
 			}

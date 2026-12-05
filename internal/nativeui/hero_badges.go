@@ -31,10 +31,12 @@ func (a *App) heroLoaderBadge(c *ui.Context, v launcher.VersionSummary) {
 	if !c.Preferences().ReduceMotion {
 		motion = ui.ElementTransition{Animation: &motionFast, Enter: &ui.Motion{Opacity: .3}}
 	}
-	tooltip(c, ui.Row(c.Key("hero-loader-badge")).Label(a.L("hero_badges.instance_loader")), tip).
-		Height(24*s).MinWidth(28*s).Shrink(0).Padding(0, 8*s, 0, 4*s).Gap(4*s).Radius(radiusChip*s).
-		Background(ui.RGBA(255, 255, 255, .82)).Border(1, ui.RGBA(60, 72, 110, .08)).
-		Font(uiSansFamily()).AlignItems(ui.Center).Children(func() {
+	p := activePalette
+	badge := tooltip(c, ui.Row(c.Key("hero-loader-badge")).Label(a.L("hero_badges.instance_loader")), tip).
+		Height(24*s).MinWidth(28*s).Shrink(0).Padding(0, 8*s, 0, 4*s).Gap(4 * s).
+		Font(uiSansFamily()).AlignItems(ui.Center)
+	applySmoothSurface(badge, radiusPill, settingsGlassControlBg(p, false), settingsGlassCardBorder(p), 1)
+	badge.Children(func() {
 		ui.Box(c.Key("hero-loader-content-"+loaderKey(v.Loader))).Size(18*s, 18*s).Shrink(0).Center().Transition(motion).Children(func() {
 			if !loaderLogo(c, v.Loader, 18*s) {
 				ui.Icon(c, icons[loaderIconName(v.Loader)]).Size(16*s, 16*s).TextColor(inkSecondary).Shrink(0)

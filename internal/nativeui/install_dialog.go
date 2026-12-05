@@ -18,18 +18,26 @@ var _ = runtime.GOOS
 // recommendedVersion is the newest release compatible with the instance,
 // else the newest compatible one.
 func (a *App) recommendedVersion() string {
-	mc, loader := "", ""
+	cv := a.ensureProjectVersionMeta()
+	mc, loader, projType := "", "", ""
 	if v := a.gameVersion(); v != nil {
 		mc, loader = v.Minecraft, strings.ToLower(v.Loader)
 	}
 	p := a.project
-	if p != nil && p.Type == "modpack" {
-		mc, loader = "", "" // a modpack makes its own instance
+	if p != nil {
+		projType = p.Type
+		if p.Type == "modpack" {
+			mc, loader = "", "" // a modpack makes its own instance
+		}
+	}
+	if cv.recValid && cv.recProjType == projType && cv.recInstMC == mc && cv.recInstLoad == loader {
+		return cv.recommended
 	}
 	first := ""
+	res := ""
 	for _, v := range a.projectVersions {
 		ok := mc == "" || slices.Contains(v.GameVersions, mc)
-		if p != nil && p.Type == "mod" && loader != "" && loader != "vanilla" && len(v.Loaders) > 0 {
+		if projType == "mod" && loader != "" && loader != "vanilla" && len(v.Loaders) > 0 {
 			ok = ok && slices.Contains(v.Loaders, loader)
 		}
 		if !ok {
@@ -39,10 +47,17 @@ func (a *App) recommendedVersion() string {
 			first = v.ID
 		}
 		if v.Type == "" || v.Type == "release" {
-			return v.ID
+			res = v.ID
+			break
 		}
 	}
-	return first
+	if res == "" {
+		res = first
+	}
+	cv.recValid = true
+	cv.recProjType, cv.recInstMC, cv.recInstLoad = projType, mc, loader
+	cv.recommended = res
+	return res
 }
 
 // installDialog is the project / install dialog: header, version list,
@@ -71,7 +86,7 @@ func (a *App) projectInstallDialog(c *ui.Context, maxH float32) {
 					a.installDeps(c)
 				}
 				if p.Type == "shader" && p.Source == "horizon" && a.form.VersionID != "" && !a.selectedProjectVersionFits() {
-					ui.Row(c.Key("shader-incompatible")).FillWidth().MinHeight(54 * s).Padding(12 * s).Radius(radiusControl * s).Background(ui.RGBA(255, 149, 0, .08)).Gap(8 * s).AlignItems(ui.Center).Children(func() {
+					ui.Row(c.Key("shader-incompatible")).FillWidth().MinHeight(54 * s).Padding(12 * s).Radius(radiusControl).Background(ui.RGBA(255, 149, 0, .08)).Gap(8 * s).AlignItems(ui.Center).Children(func() {
 						ui.Icon(c, icons["info"]).Size(14*s, 14*s).TextColor(warningInk).Shrink(0)
 						ui.Text(c, a.L("project_dependencies.this_version_does_not_match_the_instance_choose")).FontSize(typeFootnote * s).TextColor(inkSecondary).Grow(1).Basis(0).MinWidth(0)
 					})
@@ -113,7 +128,7 @@ func (a *App) installHeader(c *ui.Context) {
 			}
 			ui.Row(c).FillWidth().Gap(8 * s).AlignItems(ui.Center).Children(func() {
 				if hasSourceLogo(p.Source) {
-					ui.Row(c).Height(20 * s).PaddingX(8 * s).Gap(4 * s).Radius(radiusChip * s).Background(ui.RGBA(120, 130, 160, .10)).AlignItems(ui.Center).Shrink(0).Children(func() {
+					ui.Row(c).Height(20 * s).PaddingX(8 * s).Gap(4 * s).Radius(radiusPill).Background(ui.RGBA(120, 130, 160, .10)).AlignItems(ui.Center).Shrink(0).Children(func() {
 						renderSourceLogo(c, p.Source, 11*s)
 						ui.Text(c, sourceName(p.Source)).FontSize(typeCaption2 * s).FontWeight(600).TextColor(inkSecondary).NoWrap()
 					})
@@ -146,7 +161,7 @@ func (a *App) installHeader(c *ui.Context) {
 				a.requestCloseDialog()
 			}
 			if p.URL != "" {
-				b := ui.ButtonBase(c.Key("project-site")).Label(a.tr().ProjectWebsiteBtn).Height(24 * s).PaddingX(8 * s).Radius(radiusChip * s).Gap(4 * s).AlignItems(ui.Center)
+				b := ui.ButtonBase(c.Key("project-site")).Label(a.tr().ProjectWebsiteBtn).Height(24 * s).PaddingX(8 * s).Radius(radiusButton).Gap(4 * s).AlignItems(ui.Center)
 				fg := muted
 				if b.Hovered() {
 					fg = accent
@@ -225,15 +240,15 @@ func (a *App) installTarget(c *ui.Context, r launcher.Instance) {
 	s := uiScale(c)
 	v, name := a.gameVersion(), r.Name
 	if v != nil {
-		name, _ = a.cardText(r, *v)
+		name = a.nameOf(r, *v).Title
 	}
-	w, _ := c.MeasureText(0, ui.Span{Text: name, Font: uiSansFamily(), Size: typeFootnote * s, Weight: 600})
+	w, _ := measureTextCached(c, ui.Span{Text: name, Font: uiSansFamily(), Size: typeFootnote * s, Weight: 600})
 	// A single-line, shrinkable label needs an explicit preferred width;
 	// the parent limits it only when the name really exceeds the free space.
 	w = float32(math.Ceil(float64(w + (18+space2+space2*2)*s)))
 	ui.Row(c).FillWidth().MinWidth(0).Gap(12 * s).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, a.L("install_dialog.install_to")).FontSize(typeFootnote * s).TextColor(muted).Shrink(0)
-		tooltip(c, ui.Row(c.Key("install-target")).Label("安装目标").Width(w).Height(28*s).PaddingX(space2*s).Gap(space2*s).Radius(radiusChip*s).Background(ui.RGBA(120, 130, 160, .10)).Font(uiSansFamily()).AlignItems(ui.Center).Shrink(1).MinWidth(0), name).Children(func() {
+		tooltip(c, ui.Row(c.Key("install-target")).Label("安装目标").Width(w).Height(28*s).PaddingX(space2*s).Gap(space2*s).Radius(radiusPill).Background(ui.RGBA(120, 130, 160, .10)).Font(uiSansFamily()).AlignItems(ui.Center).Shrink(1).MinWidth(0), name).Children(func() {
 			a.instIcon(c, r, v, 18*s)
 			ui.Text(c, name).FontSize(typeFootnote * s).FontWeight(600).TextColor(ink).SingleLine().Grow(1).Basis(0).MinWidth(0)
 		})

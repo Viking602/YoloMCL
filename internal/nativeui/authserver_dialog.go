@@ -94,7 +94,7 @@ func (a *App) authServerEditorView(c *ui.Context) {
 	s := uiScale(c)
 	t := a.tr()
 	ed := a.serverEdit
-	ui.Column(c.Key("auth-server-editor")).Label("服务器编辑").FillWidth().Gap(12*s).Padding(16*s).Radius(radiusControl*s).Background(panel).Border(1, accent.Alpha(.25)).Children(func() {
+	ui.Column(c.Key("auth-server-editor")).Label("服务器编辑").FillWidth().Gap(12*s).Padding(16*s).Radius(radiusCard).Background(panel).Border(1, accent.Alpha(.25)).Children(func() {
 		title := t.AccAddServerBtn
 		if ed.prev != "" {
 			title = t.AccEditServerBtn

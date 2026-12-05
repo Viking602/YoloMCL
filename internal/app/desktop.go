@@ -14,6 +14,7 @@ import (
 func runDesktop(o options) error {
 	mygo.App.SetName("YoloMCL")
 	mygo.App.SetLanguages(nativeui.LangEN, nativeui.LangZH)
+	mygo.Theme.SetSource(mygo.ThemeSystem)
 	mygo.App.WhenReady(func() {
 		// Font registration must follow native application initialization.
 		nativeui.PreloadAssets()
@@ -28,13 +29,15 @@ func runDesktop(o options) error {
 			app.OverrideLanguage(o.language)
 		}
 		app.BindSystemLanguage()
-		mygo.Theme.SetSource(mygo.ThemeLight)
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title: "YoloMCL", Width: o.width, Height: o.height,
 			MinWidth: 900, MinHeight: 540,
-			TitleBarStyle: mygo.TitleBarHidden, TitleBarHeight: 40,
-			TrafficLightPosition: &mygo.Point{X: 18, Y: 20},
-			BackgroundColor:      "#f5f7fb", Content: ui.View(app.View),
+			TitleBarStyle:        mygo.TitleBarHidden,
+			TitleBarHeight:       60,
+			HideWindowButtons:    runtime.GOOS == "windows",
+			TrafficLightPosition: &mygo.Point{X: 24, Y: 23},
+			BackgroundColor:      "#F4F5F7",
+			Content:              ui.View(app.View),
 		})
 		_ = win.SetIcon(nativeui.BrandIconPNG())
 		app.Attach(win)

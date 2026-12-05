@@ -109,9 +109,9 @@ func (a *App) instanceView(c *ui.Context) {
 		a.closeSeedMap()
 		a.setInstTab("overview")
 	}
-	ui.Row(c.Key("instance-split")).Label("实例视图").Fill().Gap(0).AlignItems(ui.Stretch).Children(func() {
+	ui.Row(c.Key("instance-split")).Label("实例视图").Fill().Gap(10).AlignItems(ui.Stretch).Children(func() {
 		a.instanceList(c)
-		contentPanel(ui.Column(c.Key("instance-detail")), s).Grow(1).Basis(0).MinWidth(0).Children(func() {
+		atelierStageIsland(c, "instance-detail", "", func() {
 			r := a.root()
 			switch {
 			case len(a.snapshot.Instances) == 0:
@@ -160,25 +160,58 @@ func (a *App) instanceView(c *ui.Context) {
 	})
 }
 
+type overviewViewportCache struct {
+	winW, winH, scale float32
+	w, h              float32
+}
+
 // Keep the overview in one viewport. Its three dashboard rows keep their
 // proportions; only compact windows reduce the canvas to fit the available
 // height. It owns no scroll state, including during instance changes.
 func (a *App) fixedOverviewPane(c *ui.Context, r launcher.Instance) {
 	s := uiScale(c)
-	ui.Column(c.Key("instance-overview-pane")).Fill().MinHeight(0).Padding(16*s, pageGutter*s, 16*s).Clip().Children(func() {
+	ww, wh := c.Size()
+	ui.Column(c.Key("instance-overview-pane")).Fill().MinHeight(0).Padding(12*s, pageGutter*s, 12*s).Clip().Children(func() {
 		viewport := ui.Box(c.Key("overview-viewport")).Label("概览固定视区").Fill().MinHeight(0).Clip()
 		bounds := viewport.LayoutBounds()
 		w, h := bounds.W, bounds.H
-		if w <= 0 || h <= 0 {
-			ww, wh := c.Size()
-			w, h = ww-(instListWidth+2*pageGutter+12)*s, wh-(barHeight+132+56+44)*s
+		if w > 0 && h > 0 {
+			a.overviewViewportSize = overviewViewportCache{winW: ww, winH: wh, scale: s, w: w, h: h}
+		} else if cv := a.overviewViewportSize; cv.w > 0 && cv.h > 0 && cv.winW == ww && cv.winH == wh && cv.scale == s {
+			// Reuse the exact committed viewport bounds on Frame 0 when returning from
+			// another page at the same window size so overview never re-layouts mid-slide.
+			w, h = cv.w, cv.h
+		} else {
+			w = max(float32(1), ww-instListWidth*s-30-2*pageGutter*s-2)
+			h = max(float32(1), wh-50-20-2-20*s-max(float32(115), 112*s)-52*s-24*s)
 			c.AnimationFrame()
 		}
 		height := 740 * s
 		fit := min(float32(1), max(float32(.1), h/height))
+		// Scale layout metrics directly down to 0.62x instead of wrapping 30+
+		// clipped cards in an affine .Scale(fit, fit) transform: keeps glyphs
+		// pixel-sharp across desktop window sizes (1100x760 through 4K) and
+		// avoids MyGo's transformed-clip fallback to CPU raster.ClipMask.
+		// Only ultra-compact windows (< 0.62x, e.g. 900x540) apply residual
+		// canvas scaling so fixed-width number columns never clip.
+		const minNativeOverviewScale float32 = 0.62
+		os := max(minNativeOverviewScale, s*fit)
+		if os > s {
+			os = s
+		}
+		canvasH := 740 * os
+		remFit := min(float32(1), max(float32(.1), h/canvasH))
 		viewport.Children(func() {
-			ui.Box(c.Key("overview-canvas")).Absolute().Left(0).Top(0).Width(w/fit).Height(height).
-				TransformOrigin(0, 0).Scale(fit, fit).Children(func() { a.instanceTabContent(c, r) })
+			prev := uiScaleOverride
+			uiScaleOverride = os
+			defer func() { uiScaleOverride = prev }()
+			canvas := ui.Box(c.Key("overview-canvas")).Absolute().Left(0).Top(0).Width(w / remFit).Height(canvasH)
+			if remFit < 0.999 {
+				canvas.TransformOrigin(0, 0).Scale(remFit, remFit)
+			}
+			canvas.Children(func() {
+				a.instanceTabContent(c, r)
+			})
 		})
 	})
 }

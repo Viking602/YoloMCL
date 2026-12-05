@@ -120,7 +120,8 @@ func (a *App) tasks(c *ui.Context) {
 				progressBar(c, frac, st)
 			}
 			if len(j.Items) > 0 {
-				ui.Column(c).FillWidth().Gap(8*s).Padding(12*s).Radius(radiusControl*s).Background(raised).Border(1, line).Children(func() {
+				p := activePalette
+				ui.Column(c).FillWidth().Gap(8*s).Padding(12*s).Radius(radiusControl).Background(settingsGlassTint(p, 0.44, 0.36)).Border(1, p.BorderSubtle).Children(func() {
 					label(c, t.TasksItemsHeader).FontSize(typeFootnote * s).FontWeight(600)
 					scrollArea(c, "job-items-"+j.ID).MaxHeight(160*s).FillWidth().Padding(0, scrollGutter*s, 0, 0).Children(func() {
 						ui.Column(c).FillWidth().Gap(4 * s).Children(func() {

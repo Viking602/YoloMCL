@@ -123,11 +123,11 @@ func (a *App) sessionSwitcher(c *ui.Context, scope string, list []launcher.GameS
 			if scope != "" { // the pack tab already names the pack
 				name = "#" + strconv.Itoa(g.Seq)
 			}
-			b := tooltip(c, ui.ButtonBase(c.Key("log-sess-"+g.ID)).Label(name), name+"  "+a.sessionStateText(g.State)).Height(30*s).Padding(0, 12*s, 0, 12*s).Gap(8 * s).Radius(radiusChip * s).AlignItems(ui.Center).MaxWidth(240 * s).Shrink(0)
+			b := tooltip(c, ui.ButtonBase(c.Key("log-sess-"+g.ID)).Label(name), name+"  "+a.sessionStateText(g.State)).Height(30*s).Padding(0, 12*s, 0, 12*s).Gap(8 * s).Radius(radiusButton).AlignItems(ui.Center).MaxWidth(240 * s).Shrink(0)
 			bg, fg := ui.RGBA(120, 130, 160, .10), inkSecondary
 			if sel {
-				bg, fg = panel, ink
-				b.Border(1, line).Shadow(0, 1*s, 3*s, 0, ui.RGBA(15, 23, 42, .08))
+				bg, fg = activePalette.SurfaceRaised, ink
+				b.Border(1, lineStrong)
 			} else if b.Hovered() {
 				bg = ui.RGBA(120, 130, 160, .16)
 			}
@@ -140,7 +140,7 @@ func (a *App) sessionSwitcher(c *ui.Context, scope string, list []launcher.GameS
 					a.sessionAccount(c, g, 16*s, muted)
 				}
 				if g.State != "running" {
-					x := tooltip(c, ui.ButtonBase(c.Key("log-sess-close-"+g.ID)).Label(a.L("logsessions.close")), a.L("logsessions.close")).Size(18*s, 18*s).Radius(radiusChip * s).Center()
+					x := tooltip(c, ui.ButtonBase(c.Key("log-sess-close-"+g.ID)).Label(a.L("logsessions.close")), a.L("logsessions.close")).Size(18*s, 18*s).Radius(radiusButton).Center()
 					if x.Hovered() {
 						x.Background(ui.RGBA(120, 130, 160, .18))
 					}

@@ -7,7 +7,7 @@ import (
 )
 
 func buttonWidth(c *ui.Context, text, icon string, bs buttonSize, s float32) float32 {
-	w, _ := c.MeasureText(0, ui.Span{Text: text, Font: uiSansFamily(), Size: bs.font * s, Weight: 600})
+	w, _ := measureTextCached(c, ui.Span{Text: text, Font: uiSansFamily(), Size: bs.font * s, Weight: 600})
 	w += (2*bs.pad + 2) * s
 	if icon != "" {
 		w += (bs.icon + bs.gap) * s
@@ -73,41 +73,44 @@ func iconOnlyButton(c *ui.Context, key, icon, label string, size float32, disabl
 }
 
 // iconOnlyButtonActive is an ActionIcon-style square button with an explicit
-// toggled/active surface (used e.g. for the title-bar Settings button).
+// toggled/active glass pill surface (used e.g. for the title-bar Settings button).
 func iconOnlyButtonActive(c *ui.Context, key, icon, label string, size float32, active, disabled bool) bool {
-	s := uiScale(c)
-	bs := buttonSizeFor(size / s)
-	fg := inkSecondary
+	p := activePalette
+	fg := p.TextMuted
 	bg := ui.Transparent
 	edge := ui.Transparent
 	if disabled {
 		fg = disabledInk
 	} else if active {
-		fg = ink
-		bg = panel
-		edge = lineStrong
+		fg = p.Accent
+		bg = settingsGlassActivePillBg(p)
+		edge = p.AccentBorder
 	}
-	b := tooltip(c, ui.ButtonBase(c.Key(key)).Label(label), label).Size(bs.height*s, bs.height*s).Shrink(0).Radius(radiusControl * s).AlignItems(ui.Center).Justify(ui.Center)
+	iconSz := clampF32(size*0.5, 13, 18)
+	b := tooltip(c, ui.ButtonBase(c.Key(key)).Label(label), label).Size(size, size).Shrink(0).Radius(radiusButton).AlignItems(ui.Center).Justify(ui.Center).Cursor(ui.CursorPointer)
 	if !disabled && !active && b.Hovered() {
-		bg = fieldHover
-		fg = ink
+		bg = settingsGlassHoverBg(p)
+		fg = p.Text
 	}
-	b.Background(b.AnimateColor("bg", bg, fastAnim)).Border(s, b.AnimateColor("edge", edge, fastAnim))
-	if active && !disabled {
-		b.Shadow(0, s, 2*s, 0, ui.RGBA(0, 0, 0, .05))
-	}
+	fillCol := b.AnimateColor("bg", bg, fastAnim)
+	edgeCol := b.AnimateColor("edge", edge, fastAnim)
+	applySmoothSurface(b, radiusButton, fillCol, edgeCol, 1)
 	if disabled {
 		b.Cursor(ui.CursorDefault)
 	}
-	return b.Children(func() { ui.Icon(c, icons[icon]).Size(bs.icon*s, bs.icon*s).TextColor(fg) }).Clicked() && !disabled
+	return b.Children(func() { ui.Icon(c, icons[icon]).Size(iconSz, iconSz).TextColor(fg) }).Clicked() && !disabled
 }
 
 func iconButtonElement(c *ui.Context, key, icon, label string, size float32, disabled bool) ui.Element {
 	s := uiScale(c)
 	bs := buttonSizeFor(size / s)
-	fg := variantForeground(buttonTertiary, disabled)
 	b := tooltip(c, ui.ButtonBase(c.Key(key)).Label(label), label).Size(bs.height*s, bs.height*s).Shrink(0).AlignItems(ui.Center).Justify(ui.Center)
 	styleButtonMaterial(b, s, buttonTertiary, disabled)
+	fg := variantForeground(buttonTertiary, disabled)
+	if !disabled && b.Hovered() {
+		fg = buttonMaterials[buttonTertiary].hoverLabel
+	}
+	fg = b.AnimateColor("material-label", fg, buttonColorMotion)
 	return b.Children(func() { ui.Icon(c, icons[icon]).Size(bs.icon*s, bs.icon*s).TextColor(fg) })
 }
 
@@ -145,9 +148,8 @@ func finishSizedButton(c *ui.Context, b ui.Element, key, text, icon string, bs b
 	} else {
 		styleButtonMaterial(b, u, variant, disabled)
 	}
-	// Raw-font callers use u for type and material effects; corner geometry
-	// belongs to the window's spacing scale, just like inputs and icon buttons.
-	b.Radius(radiusControl * uiScale(c))
+	// Every button size shares the unified full-round pill radius (H/2).
+	b.Radius(radiusButton)
 	if disabled {
 		// Not ui.Disabled: that halves the opacity. The button still
 		// announces itself and keeps focus, but does nothing.
@@ -159,6 +161,9 @@ func finishSizedButton(c *ui.Context, b ui.Element, key, text, icon string, bs b
 	pendingWhy = ""
 	if variant == buttonPrimary && !disabled && inDialog && dialogPrimaryKey == "" {
 		dialogPrimaryKey = key
+	}
+	if !disabled && b.Hovered() {
+		fg = buttonMaterials[variant].hoverLabel
 	}
 	fg = b.AnimateColor("material-label", fg, buttonColorMotion)
 	arrow := float32(0)

@@ -139,7 +139,10 @@ func TestLauncherUpdateCancelOnlyDefersThisLaunch(t *testing.T) {
 		if a.dialogOpen || a.launcherUpdate.prompt || checks.Load() != 1 || installs.Load() != 0 {
 			t.Fatal("cancel did not defer the update for the rest of this launch")
 		}
-		a.openDialog("launcherUpdate")
+		// Exercise the real About action: an idle window has no timer that should
+		// discover a direct mutation of a.dialog outside the input loop.
+		tt.Scroll(700, 400, 0, 10000)
+		clickUI(t, tt, a.L("about.view_update"))
 		tt.Advance(300 * time.Millisecond)
 		clickUI(t, tt, a.L("launcher_update_dialog.update_now"))
 		waitUI(t, tt, func() bool { return a.launcherUpdate.phase == "ready" })

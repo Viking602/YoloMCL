@@ -63,6 +63,9 @@ func TestGameSettingsUnderlineTabsFollowClicksKeysAndResize(t *testing.T) {
 }
 
 func TestSkeletonStopsFramesWhenHiddenOrMotionReduced(t *testing.T) {
+	old := activePalette.ReduceMotion
+	activePalette.ReduceMotion = false
+	t.Cleanup(func() { activePalette.ReduceMotion = old })
 	loading := true
 	tt := ui.NewTester(func(c *ui.Context) {
 		ui.Column(c).Fill().Padding(20).Children(func() {
@@ -75,8 +78,17 @@ func TestSkeletonStopsFramesWhenHiddenOrMotionReduced(t *testing.T) {
 	}, 500, 160)
 	region := addonFilterBounds(t, tt, "placeholder")
 	before := overviewRegionPixels(tt.Image(), region)
-	tt.Advance(450 * time.Millisecond)
-	if !tt.FramePending() || bytes.Equal(before, overviewRegionPixels(tt.Image(), region)) {
+	// Start time is arbitrary. Sample through one sweep; there need not be
+	// an immediate next frame while the highlight is between visible bars.
+	changed := false
+	for range 8 {
+		tt.Advance(225 * time.Millisecond)
+		if !bytes.Equal(before, overviewRegionPixels(tt.Image(), region)) {
+			changed = true
+			break
+		}
+	}
+	if !changed {
 		t.Fatal("visible skeleton does not shimmer")
 	}
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})

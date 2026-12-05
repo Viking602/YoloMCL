@@ -72,7 +72,11 @@ func testPackSwitchFrames(t *testing.T, tab string) {
 	}
 	defer func() { a.cancel(); a.bgWG.Wait() }()
 	a.instTab = tab
-	tt := ui.NewTester(a.View, 1536, 1024)
+	var window *ui.Context
+	tt := ui.NewTester(func(c *ui.Context) {
+		window = c
+		a.View(c)
+	}, 1536, 1024)
 	tt.Frame()
 	ready := func() bool {
 		// Summary publication has a bounded thumbnail wait. A slow image
@@ -93,15 +97,25 @@ func testPackSwitchFrames(t *testing.T, tab string) {
 	}
 	waitUI(t, tt, ready)
 
+	// Frame() settles up to 20 builds at the same virtual instant. Drive a
+	// refresh at 60 Hz so the latency budget includes one real software paint.
+	nextFrame := func() {
+		before := a.frameSerial.Load()
+		window.Invalidate()
+		tt.Advance(time.Second / 60)
+		if a.frameSerial.Load() == before {
+			t.Fatal("the requested UI frame did not run")
+		}
+	}
 	measure := func(ver string) (click, filled, worst time.Duration) {
 		t0 := time.Now()
 		a.selectVersion(root.ID, ver)
-		tt.Frame()
+		nextFrame()
 		click = time.Since(t0)
 		worst = click
 		for {
 			frame := time.Now()
-			tt.Frame()
+			nextFrame()
 			worst = max(worst, time.Since(frame))
 			if ready() {
 				break

@@ -26,7 +26,7 @@ func (a *App) seedMapPanel(c *ui.Context) {
 			return
 		}
 		ui.Row(c.Key("seedmap-workspace")).Grow(1).MinHeight(0).FillWidth().Gap(12 * s).AlignItems(ui.Stretch).Children(func() {
-			ui.Column(c.Key("seedmap-map-card")).Grow(1).Basis(0).MinWidth(0).MinHeight(0).Background(panel).Radius(radiusCard*s).Border(1, line).Padding(8 * s).Gap(8 * s).Children(func() {
+			glass(ui.Column(c.Key("seedmap-map-card")).Grow(1).Basis(0).MinWidth(0).MinHeight(0).Padding(8*s).Gap(8*s), radiusCard, s).Children(func() {
 				a.seedMapCanvas(c, v)
 			})
 			a.seedMapSidebar(c, v)
@@ -46,11 +46,11 @@ func (a *App) seedMapPanel(c *ui.Context) {
 
 func (a *App) seedMapToolbar(c *ui.Context, v *seedMapView) {
 	s := uiScale(c)
-	ui.Column(c.Key("seedmap-toolbar")).FillWidth().Shrink(0).Padding(12*s).Gap(12*s).Radius(radiusCard*s).Background(raised).Border(1, line).Children(func() {
+	glass(ui.Column(c.Key("seedmap-toolbar")).FillWidth().Shrink(0).Padding(12*s).Gap(12*s), radiusCard, s).Children(func() {
 		ui.Row(c).FillWidth().Gap(12 * s).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, icons["cube"]).Size(20*s, 20*s).TextColor(accent)
 			ui.Text(c, a.L("seedmap.title")).FontSize(typeHeadline * s).Bold().TextColor(ink).Shrink(0)
-			ui.Box(c.Key("seedmap-alpha")).Shrink(0).Padding(4*s, 8*s).Radius(radiusChip*s).Background(accent.Alpha(.12)).Border(1, accent.Alpha(.45)).Children(func() {
+			ui.Box(c.Key("seedmap-alpha")).Shrink(0).Padding(4*s, 8*s).Radius(radiusBadge).Background(accent.Alpha(.12)).Border(1, accent.Alpha(.45)).Children(func() {
 				ui.Text(c, a.L("seedmap.alpha")).FontSize(typeCaption * s).Bold().TextColor(accent).NoWrap()
 			})
 			world := v.world
@@ -217,7 +217,7 @@ func (a *App) seedMapCanvas(c *ui.Context, v *seedMapView) {
 			}
 		})
 	}
-	stage := ui.ButtonBase(c.Key("seedmap-canvas")).Label(a.L("seedmap.canvas")).FillWidth().Grow(1).MinHeight(0).Clip().Radius(nestedRadius(radiusCard, 8) * s).Background(ui.Hex("#e1e7e8"))
+	stage := ui.ButtonBase(c.Key("seedmap-canvas")).Label(a.L("seedmap.canvas")).FillWidth().Grow(1).MinHeight(0).Clip().Radius(nestedRadius(radiusCard, 8)).Background(ui.Hex("#e1e7e8"))
 	stage.Bind(&v.canvasFocus)
 	bounds := stage.LayoutBounds()
 	w, h := bounds.W, bounds.H
@@ -353,7 +353,7 @@ func (a *App) seedMapCanvas(c *ui.Context, v *seedMapView) {
 				v.selectedSpawn = &selected
 			}
 			if v.selectedSpawn != nil && *v.selectedSpawn == spawn {
-				ui.Box(c.Key("seedmap-spawn-label-"+strconv.Itoa(i))).Absolute().Left(px+18*s).Top(pz-12*s).Padding(4*s, 8*s).Radius(radiusChip * s).Background(panel.Alpha(.94)).Children(func() { ui.Text(c, name).FontSize(typeCaption * s).TextColor(successInk).Bold().NoWrap() })
+				ui.Box(c.Key("seedmap-spawn-label-"+strconv.Itoa(i))).Absolute().Left(px+18*s).Top(pz-12*s).Padding(4*s, 8*s).Radius(radiusBadge).Background(panel.Alpha(.94)).Children(func() { ui.Text(c, name).FontSize(typeCaption * s).TextColor(successInk).Bold().NoWrap() })
 			}
 		}
 		if caves {
@@ -363,15 +363,15 @@ func (a *App) seedMapCanvas(c *ui.Context, v *seedMapView) {
 			a.seedMapOreBadge(c, v, s, oresDrawn)
 		}
 		if v.viewport.Surface && v.viewport.Terrain {
-			ui.Box(c.Key("seedmap-terrain-badge")).Absolute().Top(10*s).Left(10*s).Padding(8*s, 8*s).Radius(radiusChip*s).Background(panel.Alpha(.94)).Border(1, accent.Alpha(.3)).Children(func() {
+			ui.Box(c.Key("seedmap-terrain-badge")).Absolute().Top(10*s).Left(10*s).Padding(8*s, 8*s).Radius(radiusBadge).Background(panel.Alpha(.94)).Border(1, accent.Alpha(.3)).Children(func() {
 				ui.Column(c).Gap(4 * s).Children(func() {
 					ui.Text(c, a.L("seedmap.terrain.title")).FontSize(typeCaption * s).Bold().TextColor(ink).NoWrap()
 					ui.Text(c, a.L("seedmap.terrain.note")).FontSize(typeCaption * s).TextColor(muted).NoWrap()
 				})
 			})
 		}
-		ui.Box(c.Key("seedmap-north")).Absolute().Top(10*s).Right(10*s).Padding(8*s, 8*s).Radius(radiusChip * s).Background(panel.Alpha(.9)).Children(func() { ui.Text(c, a.L("seedmap.north")).FontSize(typeCaption * s).Bold().TextColor(ink) })
-		ui.Box(c.Key("seedmap-scale")).Absolute().Left(10*s).Bottom(10*s).Padding(4*s, 8*s).Radius(radiusChip * s).Background(panel.Alpha(.9)).Children(func() {
+		ui.Box(c.Key("seedmap-north")).Absolute().Top(10*s).Right(10*s).Padding(8*s, 8*s).Radius(radiusBadge).Background(panel.Alpha(.9)).Children(func() { ui.Text(c, a.L("seedmap.north")).FontSize(typeCaption * s).Bold().TextColor(ink) })
+		ui.Box(c.Key("seedmap-scale")).Absolute().Left(10*s).Bottom(10*s).Padding(4*s, 8*s).Radius(radiusBadge).Background(panel.Alpha(.9)).Children(func() {
 			ui.Column(c).Gap(4 * s).Children(func() {
 				ui.Text(c, fmt.Sprintf(a.L("seedmap.scale"), barPixels*raster.BlocksPerPixel)).FontSize(typeCaption * s).TextColor(ink).SingleLine()
 				ui.Box(c).Width(barWidth).Height(2 * s).Background(ink)
@@ -476,7 +476,7 @@ func (a *App) seedMapCanvas(c *ui.Context, v *seedMapView) {
 
 func (a *App) seedMapSidebar(c *ui.Context, v *seedMapView) {
 	s := uiScale(c)
-	ui.Column(c.Key("seedmap-sidebar")).Width(268*s).MinHeight(0).FillHeight().Padding(12*s).Gap(12*s).Background(raised).Radius(radiusCard*s).Border(1, line).Children(func() {
+	glass(ui.Column(c.Key("seedmap-sidebar")).Width(268*s).MinHeight(0).FillHeight().Padding(12*s).Gap(12*s), radiusCard, s).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
 			title := a.L("seedmap.structures")
 			if v.legend {
@@ -626,7 +626,7 @@ func (a *App) seedMapStructureList(c *ui.Context, v *seedMapView) {
 			}
 			if isCoords {
 				label := fmt.Sprintf(a.L("seedmap.goto_coords"), gx, gz)
-				b := ui.ButtonBase(c.Key("seedmap-goto")).Label(label).FillWidth().Padding(8 * s).Gap(8 * s).Radius(radiusControl * s).AlignItems(ui.Center)
+				b := ui.ButtonBase(c.Key("seedmap-goto")).Label(label).FillWidth().Padding(8 * s).Gap(8 * s).Radius(radiusControl).AlignItems(ui.Center)
 				if b.Hovered() {
 					b.Background(fieldHover)
 				}
@@ -648,14 +648,14 @@ func (a *App) seedMapStructureList(c *ui.Context, v *seedMapView) {
 						break
 					}
 					primary, secondary := a.seedMapNames("biome", id)
-					b := ui.ButtonBase(c.Key("seedmap-biome-" + id)).Label(a.L("seedmap.biome_nearest") + " " + primary).FillWidth().Padding(8 * s).Gap(8 * s).Radius(radiusControl * s).AlignItems(ui.Center)
+					b := ui.ButtonBase(c.Key("seedmap-biome-" + id)).Label(a.L("seedmap.biome_nearest") + " " + primary).FillWidth().Padding(8 * s).Gap(8 * s).Radius(radiusControl).AlignItems(ui.Center)
 					if v.biomeSearch == id {
 						b.Background(accentSoft)
 					} else if b.Hovered() {
 						b.Background(fieldHover)
 					}
 					b.Children(func() {
-						ui.Box(c).Size(14*s, 14*s).Radius(radiusMin * s).Background(ui.RGBA(biome.Color.R, biome.Color.G, biome.Color.B, 1)).Shrink(0)
+						ui.Box(c).Size(14*s, 14*s).Radius(radiusMin).Background(ui.RGBA(biome.Color.R, biome.Color.G, biome.Color.B, 1)).Shrink(0)
 						ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(4 * s).Children(func() {
 							ui.Text(c, primary).FontSize(typeCallout * s).TextColor(ink).SingleLine()
 							if secondary != "" {
@@ -680,7 +680,7 @@ func (a *App) seedMapStructureList(c *ui.Context, v *seedMapView) {
 				count++
 				id := structure.ID
 				primary, secondary := a.seedMapNames("structure", id)
-				b := ui.ButtonBase(c.Key("seedmap-kind-" + id)).Label(a.L("seedmap.structures") + " " + primary).FillWidth().Padding(8 * s).Gap(8 * s).Radius(radiusControl * s).AlignItems(ui.Center)
+				b := ui.ButtonBase(c.Key("seedmap-kind-" + id)).Label(a.L("seedmap.structures") + " " + primary).FillWidth().Padding(8 * s).Gap(8 * s).Radius(radiusControl).AlignItems(ui.Center)
 				if v.viewport.Structure == id {
 					b.Background(accentSoft)
 				} else if b.Hovered() {
@@ -713,7 +713,7 @@ func (a *App) seedMapResult(c *ui.Context, v *seedMapView, index int, hit launch
 	s := uiScale(c)
 	name := fmt.Sprintf("X %d  Z %d", hit.X, hit.Z)
 	dx, dz := float64(hit.X-v.viewport.X), float64(hit.Z-v.viewport.Z)
-	b := ui.ButtonBase(c.Key("seedmap-result-" + strconv.Itoa(index))).Label(a.L("seedmap.jump") + " " + name).FillWidth().Padding(8 * s).Radius(radiusControl * s).Gap(8 * s).AlignItems(ui.Center).Background(panel)
+	b := ui.ButtonBase(c.Key("seedmap-result-" + strconv.Itoa(index))).Label(a.L("seedmap.jump") + " " + name).FillWidth().Padding(8 * s).Radius(radiusControl).Gap(8 * s).AlignItems(ui.Center).Background(panel)
 	b.Children(func() {
 		ui.Icon(c, icons[seedMapStructureIcon(hit.ID)]).Size(19*s, 19*s).TextColor(seedMapMarkerColor(hit.ID)).Shrink(0)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(4 * s).Children(func() {
@@ -733,7 +733,7 @@ func (a *App) seedMapResult(c *ui.Context, v *seedMapView, index int, hit launch
 
 func (a *App) seedMapSelection(c *ui.Context, v *seedMapView) {
 	s := uiScale(c)
-	ui.Column(c.Key("seedmap-selected")).FillWidth().Padding(8 * s).Radius(radiusPanel * s).Background(panel).Gap(8 * s).Shrink(0).Children(func() { a.seedMapStructureCard(c, v) })
+	ui.Column(c.Key("seedmap-selected")).FillWidth().Padding(8 * s).Radius(radiusPanel).Background(panel).Gap(8 * s).Shrink(0).Children(func() { a.seedMapStructureCard(c, v) })
 }
 
 // seedMapStructureCard is the selected structure's detail, laid out like
@@ -780,7 +780,7 @@ func (a *App) seedMapStructureCard(c *ui.Context, v *seedMapView) {
 func (a *App) seedMapSpawnSelection(c *ui.Context, v *seedMapView) {
 	s := uiScale(c)
 	spawn := v.selectedSpawn
-	ui.Column(c.Key("seedmap-spawn-selection")).FillWidth().Shrink(0).Padding(8 * s).Gap(4 * s).Radius(radiusPanel * s).Background(panel).Children(func() {
+	ui.Column(c.Key("seedmap-spawn-selection")).FillWidth().Shrink(0).Padding(8 * s).Gap(4 * s).Radius(radiusPanel).Background(panel).Children(func() {
 		ui.Text(c, a.L("seedmap.spawn."+spawn.Kind)).FontSize(typeCallout * s).Bold().TextColor(successInk)
 		position := fmt.Sprintf("X %d  Y %d  Z %d", spawn.X, spawn.Y, spawn.Z)
 		key := "seedmap.spawn.saved_hint"
@@ -807,7 +807,7 @@ func (a *App) seedMapLegend(c *ui.Context, v *seedMapView) {
 			for _, biome := range v.frame.Biomes {
 				primary, secondary := a.seedMapNames("biome", biome.ID)
 				ui.Row(c).FillWidth().Gap(8 * s).AlignItems(ui.Center).Children(func() {
-					ui.Box(c).Size(14*s, 14*s).Radius(radiusMin * s).Background(ui.RGBA(biome.Color.R, biome.Color.G, biome.Color.B, 1)).Shrink(0)
+					ui.Box(c).Size(14*s, 14*s).Radius(radiusMin).Background(ui.RGBA(biome.Color.R, biome.Color.G, biome.Color.B, 1)).Shrink(0)
 					ui.Column(c).Grow(1).MinWidth(0).Gap(4 * s).Children(func() {
 						ui.Text(c, primary).FontSize(typeCallout * s).TextColor(ink).SingleLine()
 						if secondary != "" {

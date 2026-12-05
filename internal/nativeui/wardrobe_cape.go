@@ -224,14 +224,15 @@ func (a *App) capeTile(c *ui.Context, cape launcher.Cape, thumb *ui.Bitmap, w, h
 	}
 	// Fixed box: thumbnail, one name line, nothing else, so rows align.
 	b := tooltip(c, ui.ButtonBase(c.Key("cape-"+key)).Label(name), tip).Size(w, h).Shrink(0).Column().Gap(4 * s).AlignItems(ui.Center)
-	edge := line
+	p := activePalette
+	edge := p.BorderSubtle
 	if sel {
-		edge = lobePrimary
+		edge = p.Accent
 	} else if b.Hovered() {
-		edge = ui.Hex("#cfcfcf")
+		edge = p.BorderStrong
 	}
 	b.Children(func() {
-		ui.Box(c).Size(w, h-22*s).Shrink(0).Radius(radiusControl*s).Background(raised).Border(1.5, b.AnimateColor("edge", edge, fastAnim)).Center().Children(func() {
+		ui.Box(c).Size(w, h-22*s).Shrink(0).Radius(radiusControl).Background(raised).Border(1.5, b.AnimateColor("edge", edge, fastAnim)).Center().Children(func() {
 			if key == noCapeKey {
 				ui.Icon(c, icons["cross"]).Size(16*s, 16*s).TextColor(muted)
 			} else if thumb != nil {

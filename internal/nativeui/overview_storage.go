@@ -48,15 +48,30 @@ func (a *App) ovDir(c *ui.Context, st launcher.InstanceStatus, r launcher.Instan
 			updates++
 		}
 	}
-	counts := map[string]int{"mods": st.Mods, "resourcepacks": st.ResourcePacks, "shaderpacks": st.Shaders, "saves": st.Saves, "screenshots": st.Screenshots}
+	storageCount := func(sub string) (int, bool) {
+		switch sub {
+		case "mods":
+			return st.Mods, true
+		case "resourcepacks":
+			return st.ResourcePacks, true
+		case "shaderpacks":
+			return st.Shaders, true
+		case "saves":
+			return st.Saves, true
+		case "screenshots":
+			return st.Screenshots, true
+		default:
+			return 0, false
+		}
+	}
 	for _, p := range dirParts {
 		p := p
 		size := storageBytes(st, p.sub)
-		n := counts[p.sub]
+		n, hasCount := storageCount(p.sub)
 		if p.sub != "mods" && size == 0 && n == 0 {
 			continue // empty: nothing to show
 		}
-		b := ui.ButtonBase(c.Key("ov-dir-"+p.sub)).Label(a.L("storage.label."+p.sub)).FillWidth().Height(30*s).Shrink(0).PaddingX(8*s).Margin(0, -8*s, 0, -8*s).Radius(radiusChip * s).Gap(12 * s).AlignItems(ui.Center)
+		b := ui.ButtonBase(c.Key("ov-dir-"+p.sub)).Label(a.L("storage.label."+p.sub)).FillWidth().Height(30*s).Shrink(0).PaddingX(8*s).Margin(0, -8*s, 0, -8*s).Radius(radiusControl).Gap(12 * s).AlignItems(ui.Center)
 		if !c.Preferences().ReduceMotion {
 			b.Transition(ui.ElementTransition{Animation: &motionFast, Enter: &ui.Motion{Opacity: 0}})
 		}
@@ -69,7 +84,7 @@ func (a *App) ovDir(c *ui.Context, st launcher.InstanceStatus, r launcher.Instan
 		}
 		b.Background(b.AnimateColor("bg", bg, fastAnim))
 		if b.Children(func() {
-			ui.Box(c).Size(8*s, 8*s).Radius(radiusMin * s).Background(p.tone).Shrink(0)
+			ui.Box(c).Size(8*s, 8*s).Radius(radiusMin).Background(p.tone).Shrink(0)
 			ui.Box(c).Width(116 * s).Shrink(0).Clip().Children(func() { label(c, a.L("storage.label."+p.sub)).FontSize(typeCallout * s).NoWrap() })
 			ui.Row(c).Grow(1).Basis(0).MinWidth(0).Gap(8 * s).AlignItems(ui.Center).Clip().Children(func() {
 				if p.sub == "other" {
@@ -77,7 +92,7 @@ func (a *App) ovDir(c *ui.Context, st launcher.InstanceStatus, r launcher.Instan
 				}
 				if p.sub == "mods" && updates > 0 {
 					quietTag(c, fmt.Sprintf(a.L("overview_storage.updates"), updates), accent)
-				} else if _, ok := counts[p.sub]; ok {
+				} else if hasCount {
 					key := "storage-count-" + p.sub
 					text := fmt.Sprintf(a.L("storage.count."+p.sub), n)
 					a.fadeNumber(c, key, text, typeCallout*s, 600, ink).FillWidth()

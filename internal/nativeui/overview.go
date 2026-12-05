@@ -158,12 +158,23 @@ func (a *App) ovStats(c *ui.Context, r launcher.Instance, st launcher.InstanceSt
 		for start := 0; start < len(items); start += cols {
 			ui.Row(c).FillWidth().Height(108 * s).Shrink(0).Gap(12 * s).Children(func() {
 				for _, it := range items[start:min(start+cols, len(items))] {
-					b := ui.ButtonBase(c.Key("ov-stat-"+it.key)).Label(it.title).Grow(1).Basis(0).MinWidth(0).FillHeight().Clip().Padding(16*s, 16*s).Radius(radiusCard*s).Border(1, glassEdge)
-					bg := ui.RGBA(255, 255, 255, .76)
-					if b.Hovered() {
-						bg = it.tone.Alpha(.08)
+					p := activePalette
+					b := ui.ButtonBase(c.Key("ov-stat-"+it.key)).Label(it.title).Grow(1).Basis(0).MinWidth(0).FillHeight().Clip().Padding(16*s, 16*s).Radius(radiusCard).Cursor(ui.CursorPointer)
+					if glassIsSolid(p.GlassLevel) {
+						bg := p.SurfaceRaised
+						if b.Hovered() {
+							bg = p.SurfaceHover
+						}
+						b.Background(b.AnimateColor("bg", bg, fastAnim)).Border(1, p.Border)
+					} else {
+						mat := settingsGlassCardMaterial(p)
+						bd := settingsGlassCardBorder(p)
+						if b.Hovered() {
+							mat = translucentGlassMaterial(p, settingsSurfaceBase(p).Mix(it.tone, 0.14), 0.64, 0.56)
+							bd = settingsGlassHoverBorder(p)
+						}
+						b.Material(mat).Border(1, bd).Shadow(0, 2*s, 10*s, 0, settingsGlassCardShadow(p))
 					}
-					b.Background(b.AnimateColor("bg", bg, fastAnim).Over(contentBackground))
 					if b.Children(func() {
 						ui.Column(c).Fill().Gap(8 * s).Children(func() {
 							ui.Row(c).FillWidth().Gap(8 * s).AlignItems(ui.Center).Children(func() {
@@ -216,7 +227,7 @@ func (a *App) ovWorld(c *ui.Context, r launcher.Instance, st launcher.InstanceSt
 			return
 		}
 		ui.Row(c).FillWidth().PaddingY(12 * s).Gap(16 * s).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(72*s, 72*s).Shrink(0).Radius(radiusCard * s).Clip().Background(successSoft).Center().Children(func() {
+			ui.Box(c).Size(72*s, 72*s).Shrink(0).Radius(radiusCard).Clip().Background(successSoft).Center().Children(func() {
 				var img ui.ImageSource
 				if w.HasIcon {
 					id, ver, dir := r.ID, r.SelectedVersion, w.Dir
@@ -241,7 +252,7 @@ func (a *App) ovWorld(c *ui.Context, r launcher.Instance, st launcher.InstanceSt
 				})
 			})
 		})
-		ui.Row(c).FillWidth().Height(64*s).Shrink(0).Padding(12*s, 16*s).Gap(20 * s).Radius(radiusControl * s).Background(raised).Children(func() {
+		ui.Row(c).FillWidth().Height(64*s).Shrink(0).Padding(12*s, 16*s).Gap(20*s).Radius(radiusControl).Background(settingsGlassTint(activePalette, 0.44, 0.36)).Border(1, activePalette.BorderSubtle).Children(func() {
 			size := fmtSize(w.Size)
 			if st.StoragePending {
 				size = a.L("overview.calculating")
@@ -302,7 +313,7 @@ func (a *App) ovScreenshot(c *ui.Context, r launcher.Instance, st launcher.Insta
 		shot := st.LatestShot
 		id, ver, file := r.ID, r.SelectedVersion, shot.File
 		img := a.localIcon(overviewShotKey(r, *shot), func() ([]byte, error) { return a.service.ScreenshotPreview(id, ver, file) })
-		ui.Box(c.Key("ov-shot-image")).FillWidth().Grow(1).Basis(0).MinHeight(0).Radius(radiusControl * s).Clip().Background(accentSoft).Children(func() {
+		ui.Box(c.Key("ov-shot-image")).FillWidth().Grow(1).Basis(0).MinHeight(0).Radius(radiusControl).Clip().Background(accentSoft).Children(func() {
 			if img != nil {
 				image := ui.Image(c.Key("screenshot-preview-ready"), img).Absolute().Left(0).Top(0).Right(0).Bottom(0).Fit(ui.Cover)
 				if !c.Preferences().ReduceMotion {
@@ -354,7 +365,9 @@ func ovLoading(c *ui.Context) {
 }
 
 // Runs with the status scan's cancellation token, off the UI thread.
-func (a *App) prepareOverviewImages(ctx context.Context, id, ver string, st launcher.InstanceStatus) {
+// Reports whether any thumbnail was newly decoded and requires a redraw.
+func (a *App) prepareOverviewImages(ctx context.Context, id, ver string, st launcher.InstanceStatus) bool {
+	loaded := false
 	prepare := func(key string, read func() ([]byte, error)) {
 		a.imageMu.Lock()
 		known := a.cachedImageLocked(key) != nil || a.imagePendingLocked(key) || !a.imageRetry[key].IsZero()
@@ -365,6 +378,7 @@ func (a *App) prepareOverviewImages(ctx context.Context, id, ver string, st laun
 		a.reserveImageLocked(key, ctx)
 		a.imageMu.Unlock()
 		a.loadLocalImage(ctx, key, read)
+		loaded = true
 	}
 	if world := st.RecentWorld; world != nil && world.HasIcon {
 		prepare("world:"+id+":"+ver+":"+world.Dir, func() ([]byte, error) { return a.service.WorldIcon(id, ver, world.Dir) })
@@ -373,6 +387,7 @@ func (a *App) prepareOverviewImages(ctx context.Context, id, ver string, st laun
 		r := launcher.Instance{Root: launcher.Root{ID: id, SelectedVersion: ver}}
 		prepare(overviewShotKey(r, *shot), func() ([]byte, error) { return a.service.ScreenshotPreview(id, ver, shot.File) })
 	}
+	return loaded
 }
 
 func (a *App) ovLastSession(c *ui.Context, r launcher.Instance, st launcher.InstanceStatus) {
@@ -392,9 +407,9 @@ func (a *App) ovLastSession(c *ui.Context, r launcher.Instance, st launcher.Inst
 	case !st.LastLog.IsZero():
 		title, detail = a.L("overview.recent_log"), agoText(a, st.LastLog)
 	}
-	b := ui.ButtonBase(c.Key("ov-last-session")).Font(uiSansFamily()).Label(a.L("overview.view_session_logs")).FillWidth().Height(58*s).Shrink(0).Padding(12*s, 12*s).Gap(12 * s).Radius(radiusControl * s).Background(raised).AlignItems(ui.Center)
+	b := ui.ButtonBase(c.Key("ov-last-session")).Font(uiSansFamily()).Label(a.L("overview.view_session_logs")).FillWidth().Height(58*s).Shrink(0).Padding(12*s, 12*s).Gap(12 * s).Radius(radiusControl).Background(raised).AlignItems(ui.Center)
 	if b.Children(func() {
-		ui.Box(c).Size(30*s, 32*s).Radius(radiusChip*s).Background(panel).Border(1, line).Shrink(0).Center().Children(func() {
+		ui.Box(c).Size(30*s, 32*s).Radius(radiusBadge).Background(panel).Border(1, line).Shrink(0).Center().Children(func() {
 			ui.Icon(c, icons["terminal"]).Size(16*s, 16*s).TextColor(tone)
 		})
 		text := swappedContent(a, c, "last-session-text", [2]string{title, detail}, [2]string{title, detail})

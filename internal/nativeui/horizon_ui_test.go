@@ -182,6 +182,15 @@ func TestHorizonInstallDialogCardAndSwitch(t *testing.T) {
 		t.Fatalf("expected Horizon Microsoft warning for offline account; visible texts: %v", tt.Texts())
 	}
 
+	a.horizonTargetMC = ""
+	tt.Frame()
+	if _, ok := tt.Find("切换到 Minecraft 26.3"); ok || !tt.HasText(a.L("horizon.compatibility_unknown")) {
+		t.Fatal("unknown compatibility should offer a refresh without suggesting a game version")
+	}
+	if _, ok := tt.Find(a.tr().NoticeRetry); !ok {
+		t.Fatal("missing retry for unavailable Horizon metadata")
+	}
+
 	// Verify clicking the switch button also updates versionKind when the target is a snapshot.
 	a.minecraftVersions = []launcher.MinecraftVersion{
 		{ID: "26.4-snapshot-1", Type: "snapshot", ReleaseTime: "2026-11-15T00:00:00Z"},

@@ -78,7 +78,7 @@ func (a *App) wardrobeSkinCard(c *ui.Context) {
 						// Tile plus a hover-only save badge in its corner; both
 						// stay inside the fixed 38 pt box.
 						ui.Box(c.Key("recent-wrap-"+itoa(i))).Size(38*s, 38*s).Shrink(0).Children(func() {
-							b := tooltip(c, ui.ButtonBase(c.Key("recent-skin-"+itoa(i))).Label(rs.name), rs.name).Size(38*s, 38*s).Radius(radiusControl*s).Background(panel).Border(1, line).Clip().Center()
+							b := tooltip(c, ui.ButtonBase(c.Key("recent-skin-"+itoa(i))).Label(rs.name), rs.name).Size(38*s, 38*s).Radius(radiusControl).Background(panel).Border(1, line).Clip().Center()
 							hot := b.Hovered()
 							if b.Children(func() {
 								if rs.head != nil {

@@ -49,12 +49,14 @@ func (a *App) titlebar(c *ui.Context) titlebarLayout {
 		}
 		l.Right = 0
 	default:
-		l.CustomControls = bar.Right == 0 && bar.Left == 0
-		if forced { // the fake backend has no native controls
+		l.CustomControls = !a.fullScreen() && bar.Right == 0 && bar.Left == 0
+		if forced && !a.fullScreen() { // the fake backend has no native controls
 			l.CustomControls = true
 		}
 	}
 	return l
 }
 
-func (a *App) fullScreen() bool { return a.win != nil && a.win.IsFullScreen() }
+func (a *App) fullScreen() bool {
+	return a.winFullScreen || (a.win != nil && a.win.IsFullScreen())
+}

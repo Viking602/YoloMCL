@@ -49,8 +49,8 @@ func (a *App) disableModDialog(c *ui.Context) {
 	}
 	icon := a.addonIcon(target.rootID, target.version, "mod", target.file, iconURL, target.sha1)
 	ui.Column(c).Font(uiSansFamily()).FillWidth().Gap(20 * s).Children(func() {
-		ui.Row(c).FillWidth().Padding(16*s, 16*s).Gap(12 * s).Radius(radiusControl * s).Background(raised).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(40*s, 40*s).Radius(radiusControl * s).Clip().Background(panel).Shrink(0).Center().Children(func() {
+		ui.Row(c).FillWidth().Padding(16*s, 16*s).Gap(12 * s).Radius(radiusControl).Background(raised).AlignItems(ui.Center).Children(func() {
+			ui.Box(c).Size(40*s, 40*s).Radius(radiusControl).Clip().Background(panel).Shrink(0).Center().Children(func() {
 				if icon != nil {
 					ui.Image(c, icon).Label("禁用模组图标").Size(40*s, 40*s).Fit(ui.Contain)
 				} else {

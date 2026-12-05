@@ -16,11 +16,12 @@ func (a *App) heroPackStatus(c *ui.Context, r launcher.Instance) {
 	u := r.PackUpdate
 	switch {
 	case packHasUpdate(r, ""):
+		p := activePalette
 		text := a.L("overview_pack.update_to") + u.Latest.Number
-		b := tooltip(c, ui.ButtonBase(c.Key("hero-pack-update")).Label(text), text+"\n"+a.L("overview_pack.review_and_update")).Height(24*s).MinWidth(0).PaddingX(8*s).Gap(4*s).Radius(radiusChip*s).Background(warning.Alpha(.14)).Border(1, warning.Alpha(.30)).AlignItems(ui.Center).Shrink(1)
+		b := tooltip(c, ui.ButtonBase(c.Key("hero-pack-update")).Label(text), text+"\n"+a.L("overview_pack.review_and_update")).Height(24*s).MinWidth(0).PaddingX(8*s).Gap(4*s).Radius(radiusButton).Background(p.WarningSurface).Border(1, p.WarningBorder).AlignItems(ui.Center).Shrink(1).Cursor(ui.CursorPointer)
 		if b.Children(func() {
-			ui.Icon(c, icons["download"]).Size(12*s, 12*s).TextColor(ui.Hex("#b26a00")).Shrink(0)
-			ui.Text(c, text).FontSize(typeFootnote * s).FontWeight(650).TextColor(ui.Hex("#b26a00")).SingleLine().MinWidth(0).Shrink(1)
+			ui.Icon(c, icons["download"]).Size(12*s, 12*s).TextColor(p.Warning).Shrink(0)
+			ui.Text(c, text).FontSize(typeFootnote * s).FontWeight(650).TextColor(p.Warning).SingleLine().MinWidth(0).Shrink(1)
 		}).Clicked() && !a.instancePending("planPackUpdate") && !r.Running {
 			a.planPackUpdate(r.ID, "", u.Latest.ID)
 		}

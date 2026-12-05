@@ -83,9 +83,9 @@ func (a *App) javaGroups(c *ui.Context) {
 	scrollArea(c, "java-list").Label("Java 环境列表").FillWidth().MaxHeight(600 * s).Padding(4).Children(func() {
 		ui.Column(c).FillWidth().Gap(12 * s).Children(func() {
 			for _, major := range majors {
-				ui.Column(c.Key(fmt.Sprintf("java-group-%d", major))).Label("Java 环境组 "+fmt.Sprint(major)).FillWidth().Radius(radiusCard*s).Background(panel).Border(1, line.Alpha(.65)).Clip().Children(func() {
+				ui.Column(c.Key(fmt.Sprintf("java-group-%d", major))).Label("Java 环境组 "+fmt.Sprint(major)).FillWidth().Radius(radiusCard).Background(panel).Border(1, line.Alpha(.65)).Clip().Children(func() {
 					ui.Row(c).FillWidth().Padding(12*s, 16*s).Gap(12 * s).AlignItems(ui.Center).Background(raised.Alpha(.65)).Children(func() {
-						ui.Box(c).Size(40*s, 40*s).Shrink(0).Radius(radiusControl * s).Background(accent.Alpha(.08)).Center().Children(func() {
+						ui.Box(c).Size(40*s, 40*s).Shrink(0).Radius(radiusControl).Background(accent.Alpha(.08)).Center().Children(func() {
 							numText(c, fmt.Sprint(major), 21*s, accent).FontWeight(700)
 						})
 						ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(4 * s).Children(func() {

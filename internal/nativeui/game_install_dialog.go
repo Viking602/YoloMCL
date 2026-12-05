@@ -135,7 +135,7 @@ func (a *App) gameInstallWorkspace(c *ui.Context) {
 	railW := min(304*s, max(236*s, winW*.26))
 
 	root := ui.Row(c.Key("task-page-install")).Lang(a.lang()).Label(a.dialogTitle("install")).
-		Fill().Gap(0).AlignItems(ui.Stretch).Focusable().AutoFocus().FocusRing(false)
+		Fill().Gap(10).AlignItems(ui.Stretch).Focusable().AutoFocus().FocusRing(false)
 	if root.Shortcut(0, ui.KeyEscape) {
 		a.requestCloseDialog()
 	}
@@ -144,7 +144,7 @@ func (a *App) gameInstallWorkspace(c *ui.Context) {
 	}
 	root.Children(func() {
 		a.installVersionRail(c, railW)
-		contentPanel(ui.Column(c.Key("install-workspace-panel")), s).Grow(1).Basis(0).MinWidth(0).Children(func() {
+		atelierStageIsland(c, "install-workspace-panel", "", func() {
 			a.gameInstallHeader(c)
 			ui.Box(c).FillWidth().Height(1).Background(line).Shrink(0)
 			scrollArea(c, "dialog-content-install").FillWidth().Grow(1).MinHeight(0).
@@ -162,8 +162,9 @@ func (a *App) gameInstallHeader(c *ui.Context) {
 	t := a.tr()
 	selectedMV := a.selectedMinecraftVersion()
 
+	p := activePalette
 	ui.Row(c.Key("install-hero-header")).FillWidth().Shrink(0).Padding(18*s, 24*s, 16*s, 24*s).
-		Gap(14 * s).Background(panel).AlignItems(ui.Center).Children(func() {
+		Gap(14 * s).Background(settingsGlassTint(p, 0.44, 0.38)).AlignItems(ui.Center).Children(func() {
 		if !loaderLogo(c, a.form.Loader, 42*s) {
 			ui.Box(c).Size(42*s, 42*s).Radius(iconRadius(42*s, s)).Shrink(0).Background(raised).Border(1, line).Center().Children(func() {
 				ui.Icon(c, icons[loaderIconName(a.form.Loader)]).Size(22*s, 22*s).TextColor(loaderTone(a.form.Loader))
@@ -228,7 +229,7 @@ func (a *App) installDialog(c *ui.Context) {
 							borderW = 1.5 * s
 						}
 						b := ui.ButtonBase(c.Key("loader-card-"+loaderKey(ld.name))).Label(ld.name).Grow(1).Basis(0).MinWidth(0).
-							Padding(11*s, 13*s).Radius(radiusCard * s).AlignItems(ui.Center)
+							Padding(11*s, 13*s).Radius(radiusCard).AlignItems(ui.Center)
 						if b.Hovered() && !selected {
 							cardBg = raised
 							borderCol = lineStrong
@@ -249,8 +250,8 @@ func (a *App) installDialog(c *ui.Context) {
 									ui.Text(c, ld.sub).FontSize(typeCaption * s).TextColor(muted).SingleLine()
 								})
 								if selected {
-									ui.Box(c).Size(18*s, 18*s).Radius(9 * s).Shrink(0).Background(lobePrimary).Center().Children(func() {
-										ui.Icon(c, icons["check"]).Size(11*s, 11*s).TextColor(lobeLight.PrimaryForeground)
+									ui.Box(c).Size(18*s, 18*s).Radius(radiusPill).Shrink(0).Background(activePalette.PrimaryFill).Center().Children(func() {
+										ui.Icon(c, icons["check"]).Size(11*s, 11*s).TextColor(activePalette.PrimaryFg)
 									})
 								}
 							})
@@ -289,7 +290,7 @@ func (a *App) installDialog(c *ui.Context) {
 
 func installCard(c *ui.Context, key string, s float32) ui.Element {
 	return ui.Column(c.Key(key)).FillWidth().Padding(16*s, 18*s).Gap(12*s).
-		Radius(radiusCard*s).Background(panel).Border(1, line).
+		Radius(radiusCard).Background(panel).Border(1, line).
 		Shadow(0, 1*s, 2*s, 0, ui.RGBA(0, 0, 0, .03))
 }
 
@@ -322,7 +323,7 @@ func (a *App) installLoaderDetailCard(c *ui.Context, curLoader string) {
 				ui.Icon(c, icons["info"]).Size(16*s, 16*s).TextColor(danger).Shrink(0)
 				bodyText(c, a.loaderError).FontSize(typeFootnote * s).TextColor(inkSecondary).Grow(1).MinWidth(0)
 				if button(c, "loader-retry", t.NoticeRetry, "refresh", false, a.loaderLoading) {
-					a.loadLoaderVersions()
+					a.requestLoaderVersions(true)
 				}
 			})
 		case len(a.loaders) == 0:
@@ -330,12 +331,16 @@ func (a *App) installLoaderDetailCard(c *ui.Context, curLoader string) {
 			if curLoader == "horizon" {
 				targetMC := a.horizonTargetMC
 				if targetMC == "" {
-					targetMC = "26.3"
+					lobeAlert(c, "info", a.L("horizon.compatibility_unknown"))
+					if button(c, "horizon-retry-metadata", t.NoticeRetry, "refresh", false, false) {
+						a.requestLoaderVersions(true)
+					}
+					return
 				}
 				ui.Row(c.Key("horizon-mc-mismatch")).FillWidth().Padding(10*s, 12*s).Gap(12*s).
-					Radius(radiusControl*s).Background(warning.Alpha(.09)).Border(1, warning.Alpha(.28)).AlignItems(ui.Center).Children(func() {
+					Radius(radiusControl).Background(warning.Alpha(.09)).Border(1, warning.Alpha(.28)).AlignItems(ui.Center).Children(func() {
 					ui.Icon(c, icons["info"]).Size(15*s, 15*s).TextColor(warningInk).Shrink(0)
-					ui.Text(c, fmt.Sprintf(a.L("horizon.only_supports_mc"), targetMC)).FontSize(typeCallout * s).FontWeight(500).TextColor(ink).Grow(1).MinWidth(0)
+					ui.Text(c, fmt.Sprintf(a.L("horizon.latest_build_mc"), targetMC)).FontSize(typeCallout * s).FontWeight(500).TextColor(ink).Grow(1).MinWidth(0)
 					if a.form.Minecraft != targetMC && button(c, "horizon-switch-mc", fmt.Sprintf(a.L("horizon.switch_mc"), targetMC), "arrow", false, false) {
 						kindKey := "all"
 						for _, mv := range a.minecraftVersions {
@@ -381,7 +386,7 @@ func (a *App) installLoaderDetailCard(c *ui.Context, curLoader string) {
 							rowEdge = lobePrimary
 						}
 						b := ui.ButtonBase(c.Key(fmt.Sprintf("install-quick-build-%d", i))).Label(ver).FillWidth().
-							Padding(8*s, 11*s).Radius(radiusControl * s).AlignItems(ui.Center)
+							Padding(8*s, 11*s).Radius(radiusControl).AlignItems(ui.Center)
 						if b.Hovered() && !sel {
 							rowBg = raised
 							rowEdge = lineStrong
@@ -390,11 +395,11 @@ func (a *App) installLoaderDetailCard(c *ui.Context, curLoader string) {
 						if b.Children(func() {
 							ui.Row(c).FillWidth().Gap(9 * s).AlignItems(ui.Center).Children(func() {
 								if sel {
-									ui.Box(c).Size(16*s, 16*s).Radius(8 * s).Shrink(0).Background(lobePrimary).Center().Children(func() {
-										ui.Icon(c, icons["check"]).Size(10*s, 10*s).TextColor(lobeLight.PrimaryForeground)
+									ui.Box(c).Size(16*s, 16*s).Radius(radiusPill).Shrink(0).Background(activePalette.PrimaryFill).Center().Children(func() {
+										ui.Icon(c, icons["check"]).Size(10*s, 10*s).TextColor(activePalette.PrimaryFg)
 									})
 								} else {
-									ui.Box(c).Size(16*s, 16*s).Radius(8*s).Shrink(0).Background(panel).Border(1.25*s, muted.Alpha(.45))
+									ui.Box(c).Size(16*s, 16*s).Radius(radiusPill).Shrink(0).Background(panel).Border(1.25*s, muted.Alpha(.45))
 								}
 								weight := 450
 								fg := inkSecondary
@@ -457,7 +462,7 @@ func (a *App) installLocationCard(c *ui.Context, curLoader string) {
 				}
 			})
 			ui.Row(c.Key("install-root-meta")).FillWidth().Padding(8*s, 12*s).Gap(8*s).
-				Radius(radiusControl*s).Background(raised).Border(1, line).AlignItems(ui.Center).Children(func() {
+				Radius(radiusControl).Background(raised).Border(1, line).AlignItems(ui.Center).Children(func() {
 				ui.Icon(c, icons["layers"]).Size(13*s, 13*s).TextColor(muted).Shrink(0)
 				ui.Text(c, fmt.Sprintf(a.L("install.root_versions_count"), len(r.Versions))).FontSize(typeCaption * s).TextColor(inkSecondary).SingleLine().Grow(1).MinWidth(0)
 				if installHasSameCore(r, a.form.Minecraft, curLoader) {
@@ -486,7 +491,7 @@ func (a *App) installLocationCard(c *ui.Context, curLoader string) {
 				previewPath = filepath.Join(parent, previewName)
 			}
 			ui.Row(c.Key("install-dest-preview")).FillWidth().Padding(8*s, 12*s).Gap(8*s).
-				Radius(radiusControl*s).Background(raised).Border(1, line).AlignItems(ui.Center).Children(func() {
+				Radius(radiusControl).Background(raised).Border(1, line).AlignItems(ui.Center).Children(func() {
 				ui.Icon(c, icons["folder-add"]).Size(14*s, 14*s).TextColor(muted).Shrink(0)
 				ui.Text(c, a.L("install.dest_preview")).FontSize(typeCaption * s).FontWeight(550).TextColor(muted).NoWrap().Shrink(0)
 				pathLabel(c, previewPath, typeCaption*s)
@@ -532,8 +537,8 @@ func (a *App) installPreflightCard(c *ui.Context, curLoader string) {
 						statusSpinner(c, 14*s)
 					})
 				default:
-					ui.Box(c).Size(28*s, 28*s).Radius(iconRadius(28*s, s)).Shrink(0).Background(lobeLight.WarningBg).Border(1, lobeLight.WarningBorder).Center().Children(func() {
-						ui.Icon(c, lucide.TriangleAlert()).Size(14*s, 14*s).TextColor(warningInk)
+					ui.Box(c).Size(28*s, 28*s).Radius(iconRadius(28*s, s)).Shrink(0).Background(activePalette.WarningSurface).Border(1, activePalette.WarningBorder).Center().Children(func() {
+						ui.Icon(c, lucide.TriangleAlert()).Size(14*s, 14*s).TextColor(activePalette.Warning)
 					})
 				}
 				ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(3 * s).Children(func() {
@@ -643,7 +648,7 @@ func (a *App) installPreflightCard(c *ui.Context, curLoader string) {
 			specMode = t.InstallTargetCurrent
 		}
 		ui.Column(c.Key("install-preflight-specs")).FillWidth().Padding(10*s, 12*s).Gap(6*s).
-			Radius(radiusControl*s).Background(raised).Border(1, line).Children(func() {
+			Radius(radiusControl).Background(raised).Border(1, line).Children(func() {
 			specRow := func(k, v string) {
 				ui.Row(c).FillWidth().Gap(10 * s).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, k).FontSize(typeCaption * s).TextColor(muted).NoWrap().Shrink(0)
@@ -678,7 +683,7 @@ func (a *App) installStepsCard(c *ui.Context, curLoader string) {
 				title := a.L(fmt.Sprintf("install.steps.%s.%d.title", stepKind, i))
 				desc := a.L(fmt.Sprintf("install.steps.%s.%d.desc", stepKind, i))
 				ui.Row(c.Key("install-step-" + stepNum)).FillWidth().Gap(10 * s).AlignItems(ui.Start).Children(func() {
-					ui.Box(c).Size(22*s, 22*s).Radius(11*s).Shrink(0).Background(raised).Border(1, lineStrong).Center().Children(func() {
+					ui.Box(c).Size(22*s, 22*s).Radius(radiusPill).Shrink(0).Background(raised).Border(1, lineStrong).Center().Children(func() {
 						ui.Text(c, stepNum).FontSize(typeCaption2 * s).FontWeight(650).TextColor(ink).NoWrap()
 					})
 					ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2 * s).Children(func() {
@@ -745,8 +750,9 @@ func (a *App) gameInstallFooter(c *ui.Context) {
 		summaryPath = n
 	}
 
+	p := activePalette
 	ui.Box(c).FillWidth().Height(1).Background(line).Shrink(0)
-	ui.Row(c).FillWidth().Shrink(0).Padding(14*s, 24*s).Gap(16 * s).Background(panel).AlignItems(ui.Center).Children(func() {
+	ui.Row(c).FillWidth().Shrink(0).Padding(14*s, 24*s).Gap(16 * s).Background(settingsGlassTint(p, 0.44, 0.38)).AlignItems(ui.Center).Children(func() {
 		ui.Row(c).Grow(1).MinWidth(0).Gap(10 * s).AlignItems(ui.Center).Children(func() {
 			if !loaderLogo(c, a.form.Loader, 32*s) {
 				ui.Box(c).Size(32*s, 32*s).Radius(iconRadius(32*s, s)).Shrink(0).Background(raised).Border(1, line).Center().Children(func() {

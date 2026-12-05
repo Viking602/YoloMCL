@@ -165,7 +165,7 @@ func (a *App) addonRow(c *ui.Context, it addonItem, compact bool, onToggle func(
 		height = 54
 	}
 	ui.Row(c.Key("addon-" + it.key)).Label("资源项 " + it.name).FillWidth().Height(height * s).Gap(8 * s).AlignItems(ui.Center).Children(func() {
-		b := tooltip(c, ui.ButtonBase(c.Key("toggle-"+it.key)).Label(a.L("addons_cards.toggle")+it.name), it.file).Grow(1).Basis(0).MinWidth(0).FillHeight().PaddingX(12 * s).Gap(12 * s).Radius(radiusRow * s).AlignItems(ui.Center)
+		b := tooltip(c, ui.ButtonBase(c.Key("toggle-"+it.key)).Label(a.L("addons_cards.toggle")+it.name), it.file).Grow(1).Basis(0).MinWidth(0).FillHeight().PaddingX(12 * s).Gap(12 * s).Radius(radiusRow).AlignItems(ui.Center)
 		bg := ui.Transparent
 		if b.Hovered() {
 			bg = ui.RGBA(120, 130, 160, .08)
@@ -269,7 +269,7 @@ func renderSourceLogo(c *ui.Context, src string, size float32) bool {
 		}
 	case "horizon":
 		if bmp := loaderLogos["horizon"]; bmp != nil {
-			ui.Box(c).Size(size, size).Radius(max(2, size*.24)).Clip().Shrink(0).Center().Children(func() {
+			ui.Box(c).Size(size, size).Radius(iconRadius(size, uiScale(c))).Clip().Shrink(0).Center().Children(func() {
 				ui.Image(c, bmp).Size(size, size).Fit(ui.Contain)
 			})
 			return true
@@ -292,7 +292,7 @@ func sourceName(src string) string {
 
 func quietTag(c *ui.Context, text string, tone ui.Color) {
 	s := uiScale(c)
-	ui.Row(c).Shrink(0).Height(18 * s).PaddingX(8 * s).Radius(radiusChip * s).Background(tone.Alpha(.10)).Center().Children(func() {
+	ui.Row(c).Shrink(0).Height(18 * s).PaddingX(8 * s).Radius(radiusPill).Background(tone.Alpha(.10)).Center().Children(func() {
 		ui.Text(c, text).FontSize(typeCaption2 * s).FontWeight(600).TextColor(tone).NoWrap()
 	})
 }
@@ -433,12 +433,30 @@ func (a *App) cancelInstanceStatus() {
 }
 
 func (a *App) loadInstanceStatus() {
-	a.refreshInstanceStatus(false)
+	a.refreshInstanceStatusWithDelay(false, 0)
+}
+
+func (a *App) loadInstanceStatusOnReturn() {
+	delay := time.Duration(0)
+	if r := a.root(); r != nil {
+		key := r.ID + "|" + r.SelectedVersion
+		if c, ok := a.statusCache[key]; ok && c.Dir != "" && !c.StoragePending && a.instStatusKey == key {
+			// Cached overview is already complete; defer background disk revalidation
+			// past the 220ms page transition so filesystem scans and UI posts do not
+			// interrupt the leftward Discover -> Instances slide.
+			delay = motionDurEnter + 40*time.Millisecond
+		}
+	}
+	a.refreshInstanceStatusWithDelay(false, delay)
 }
 
 // Only an explicit refresh bypasses storage reuse. Ordinary navigation keeps
 // the previous summary visible while the background worker validates it.
 func (a *App) refreshInstanceStatus(force bool) {
+	a.refreshInstanceStatusWithDelay(force, 0)
+}
+
+func (a *App) refreshInstanceStatusWithDelay(force bool, delay time.Duration) {
 	a.cancelInstanceStatus()
 	gen := a.statusGen
 	r := a.root()
@@ -471,6 +489,15 @@ func (a *App) refreshInstanceStatus(force bool) {
 		if !waitForFirstFrame(ctx, ready) {
 			return
 		}
+		if delay > 0 {
+			wait := time.NewTimer(delay)
+			select {
+			case <-wait.C:
+			case <-ctx.Done():
+				wait.Stop()
+				return
+			}
+		}
 		st, e := a.service.InstanceOverviewContext(ctx, id, ver)
 		if e != nil {
 			if ctx.Err() == nil {
@@ -489,8 +516,7 @@ func (a *App) refreshInstanceStatus(force bool) {
 		go func() {
 			defer a.bgWG.Done()
 			defer close(imagesReady)
-			a.prepareOverviewImages(ctx, id, ver, st)
-			if ctx.Err() == nil {
+			if a.prepareOverviewImages(ctx, id, ver, st) && ctx.Err() == nil {
 				a.post(func() {})
 			}
 		}()

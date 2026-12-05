@@ -18,15 +18,37 @@ const (
 )
 
 type discoverCardMotion struct {
-	mode         discoverReveal
-	started      bool
-	progress     float32
-	delay        time.Duration
-	index        int
-	afterMove    time.Time
-	iconURL      string
-	iconReady    bool
-	iconProgress float32
+	mode           discoverReveal
+	started        bool
+	progress       float32
+	delay          time.Duration
+	index          int
+	afterMove      time.Time
+	iconURL        string
+	iconReady      bool
+	iconProgress   float32
+	desc           string
+	descSrc        string
+	chips          [][2]string
+	chipsValid     bool
+	chipsLang      string
+	chipsRoomBits  uint32
+	chipsScaleBits uint32
+}
+
+type cachedInstalledMods struct {
+	dataPtr *launcher.Mod
+	dataLen int
+	firstID string
+	lastID  string
+	keys    map[string]struct{}
+}
+
+type cachedModFilter struct {
+	dataPtr *launcher.Mod
+	dataLen int
+	query   string
+	shown   []launcher.Mod
 }
 
 type discoverMotionState struct {
@@ -157,8 +179,10 @@ func (a *App) animateDiscoverCard(c *ui.Context, card ui.Element, state *discove
 	if p < 1 {
 		a.discoverMotion.revealing = true
 	}
-	card.Opacity(min(1, p*1.3))
-	if state.mode == discoverExpand {
+	if op := min(float32(1), p*1.3); op < 0.999 {
+		card.Opacity(op)
+	}
+	if state.mode == discoverExpand && p < 0.999 {
 		scale := .92 + .08*p
 		card.Scale(scale, scale)
 	}
@@ -197,12 +221,16 @@ func (a *App) discoverIcon(c *ui.Context, p launcher.Project, state *discoverCar
 			ui.Box(c.Key("icon-placeholder")).Size(size, size).Opacity(1 - progress).Children(func() { letterTile(c, p.Title, size, false) })
 		}
 		if img != nil {
-			ui.Box(c.Key("icon-reveal")).Absolute().Left(0).Top(0).Width(size * progress).Height(size).Clip().Children(func() {
-				// The reveal adds a rectangular clip inside the tile. Round the
-				// image itself too: stationary GPU clips only shape the innermost
-				// clip, so the outer tile alone loses its corners after motion.
-				ui.Image(c, img).Absolute().Left(0).Top(0).Size(size, size).Fit(ui.Contain).Radius(iconRadius(size, uiScale(c)))
-			})
+			if progress >= 0.999 {
+				ui.Image(c, img).Size(size, size).Fit(ui.Contain).Radius(iconRadius(size, uiScale(c)))
+			} else {
+				ui.Box(c.Key("icon-reveal")).Absolute().Left(0).Top(0).Width(size * progress).Height(size).Clip().Children(func() {
+					// The reveal adds a rectangular clip inside the tile. Round the
+					// image itself too: stationary GPU clips only shape the innermost
+					// clip, so the outer tile alone loses its corners after motion.
+					ui.Image(c, img).Absolute().Left(0).Top(0).Size(size, size).Fit(ui.Contain).Radius(iconRadius(size, uiScale(c)))
+				})
+			}
 		}
 	})
 }
@@ -217,20 +245,20 @@ func (a *App) discoverSkeleton(c *ui.Context) {
 	cols := discoverColumns(c)
 	grid.Columns(cols).Children(func() {
 		for i := range cols * 3 {
-			ui.Column(c.Key(fmt.Sprintf("search-placeholder-%d", i))).Height(194*s).MinWidth(0).Padding(16*s).Gap(16*s).Radius(radiusCard*s).Background(panel).Border(1, line.Alpha(.5)).Children(func() {
+			glass(ui.Column(c.Key(fmt.Sprintf("search-placeholder-%d", i))).Height(194*s).MinWidth(0).Padding(16*s).Gap(16*s), radiusCard, s).Children(func() {
 				ui.Row(c).FillWidth().Gap(12 * s).Children(func() {
-					ui.Box(c).Size(44*s, 44*s).Radius(radiusControl * s).Background(fieldColor.Alpha(.6))
+					ui.Box(c).Size(44*s, 44*s).Radius(radiusControl).Background(fieldColor.Alpha(.6))
 					ui.Column(c).Grow(1).MinWidth(0).Gap(8 * s).PaddingY(4 * s).Children(func() {
-						ui.Box(c).FillWidth().Height(12 * s).Radius(radiusMin * s).Background(fieldColor.Alpha(.55))
-						ui.Box(c).Width(82 * s).Height(9 * s).Radius(radiusMin * s).Background(fieldColor.Alpha(.35))
+						ui.Box(c).FillWidth().Height(12 * s).Radius(radiusMin).Background(fieldColor.Alpha(.55))
+						ui.Box(c).Width(82 * s).Height(9 * s).Radius(radiusMin).Background(fieldColor.Alpha(.35))
 					})
 				})
-				ui.Box(c).FillWidth().Height(9 * s).Radius(radiusMin * s).Background(fieldColor.Alpha(.4))
-				ui.Box(c).Width(140 * s).Height(9 * s).Radius(radiusMin * s).Background(fieldColor.Alpha(.35))
+				ui.Box(c).FillWidth().Height(9 * s).Radius(radiusMin).Background(fieldColor.Alpha(.4))
+				ui.Box(c).Width(140 * s).Height(9 * s).Radius(radiusMin).Background(fieldColor.Alpha(.35))
 				ui.Spacer(c).Grow(1)
 				ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
-					ui.Box(c).Width(68 * s).Height(12 * s).Radius(radiusMin * s).Background(fieldColor.Alpha(.4))
-					ui.Box(c).Width(72 * s).Height(28 * s).Radius(radiusChip * s).Background(accentSoft.Alpha(.7))
+					ui.Box(c).Width(68 * s).Height(12 * s).Radius(radiusMin).Background(fieldColor.Alpha(.4))
+					ui.Box(c).Width(72 * s).Height(28 * s).Radius(radiusButton).Background(accentSoft.Alpha(.7))
 				})
 			})
 		}

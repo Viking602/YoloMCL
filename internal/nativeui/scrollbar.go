@@ -35,15 +35,26 @@ type scrollTrack struct {
 	lastY float32
 }
 
-var scrollTracks = map[string]*scrollTrack{}
+// ScrollState embeds a handle bound to its window. Keep these handles on the
+// root so pages can restore their position without retaining closed windows.
+type scrollRegistry map[string]*scrollTrack
+
+func windowScrollTracks(c *ui.Context) scrollRegistry {
+	return *ui.Local(c.Root(), "scroll-tracks", func() scrollRegistry { return make(scrollRegistry) })
+}
+
+func (tracks scrollRegistry) track(key string) *scrollTrack {
+	tr := tracks[key]
+	if tr == nil {
+		tr = &scrollTrack{}
+		tracks[key] = tr
+	}
+	return tr
+}
 
 // scrollArea is ui.Scroll with the shared overlay scroll bar.
 func scrollArea(c *ui.Context, key string) ui.Element {
-	tr := scrollTracks[key]
-	if tr == nil {
-		tr = &scrollTrack{}
-		scrollTracks[key] = tr
-	}
+	tr := windowScrollTracks(c).track(key)
 	e := ui.Scroll(c.Key(key)).TrackScroll(&tr.st)
 	return overlayScrollbar(e, tr)
 }
@@ -71,9 +82,19 @@ func overlayScrollbar(e ui.Element, tr *scrollTrack) ui.Element {
 		return e
 	}
 	y := tr.st.Y
+	pal := activePalette
 	return e.DrawOver(func(p *ui.Painter, r ui.Rect) {
 		g := thumbRect(r, y, maxY, hot)
-		p.Fill(g, ui.RGBA(20, 24, 40, (scrollIdleAlpha+(scrollHotAlpha-scrollIdleAlpha)*hot)*alpha), g.W/2)
+		thumbAlpha := (scrollIdleAlpha + (scrollHotAlpha-scrollIdleAlpha)*hot) * alpha
+		thumbColor := ui.RGBA(20, 24, 40, thumbAlpha)
+		if pal.Dark {
+			thumbColor = ui.RGBA(255, 255, 255, thumbAlpha*0.95)
+		} else if pal.Spring {
+			thumbColor = ui.Hex("#1A2233").Alpha(thumbAlpha)
+		} else if pal.Nebula && !pal.Mono {
+			thumbColor = ui.Hex("#4C1D95").Alpha(thumbAlpha * 0.90)
+		}
+		p.Fill(g, thumbColor, g.W/2)
 	})
 }
 

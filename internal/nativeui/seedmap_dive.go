@@ -358,7 +358,7 @@ func (a *App) seedMapHeightGauge(c *ui.Context, p *seedMapStructurePreview, s fl
 	}
 	top, bot = max(top, float64(p.structMaxY)), min(bot, float64(p.structMinY))
 	box := ui.Box(c.Key("seedmap-gauge")).Width(w).Shrink(0).MinHeight(0).Clip().
-		Radius(nestedRadius(radiusChrome, previewPad) * s).Background(ui.Hex("#f4f6f8"))
+		Radius(nestedRadius(radiusChrome, previewPad)).Background(activePalette.Surface)
 	measuredH := box.LayoutBounds().H
 	box.Draw(func(_ *ui.Painter, r ui.Rect) {
 		// LayoutBounds is from the previous frame. Settle a new or resized
@@ -426,7 +426,7 @@ func (a *App) seedMapHeightGauge(c *ui.Context, p *seedMapStructurePreview, s fl
 	box.Children(func() {
 		ui.Text(c, cutLabel).Absolute().Left(8 * s).Top(8 * s).Width(w - 16*s).Height(24 * s).
 			Font(uiSansFamily()).FontFeatures("tnum").FontSize(typeCaption * s).Bold().FixedLineHeight(24 * s).TextAlign(ui.Center).TextColor(accent).
-			Radius(radiusChip * s).Background(accent.Alpha(.09)).NoWrap()
+			Radius(radiusBadge).Background(accent.Alpha(.09)).NoWrap()
 		if gh < rowH {
 			return
 		}

@@ -188,7 +188,7 @@ func (a *App) seedMapMarkers(c *ui.Context, v *seedMapView, w, h, s, scaleBarWid
 		b.Children(func() {
 			if group {
 				ui.Icon(c, icons[seedMapStructureIcon(hit.ID)]).Size(14*s*small, 14*s*small).TextColor(foreground)
-				ui.Box(c).Absolute().Right(-7*s).Top(-5*s).MinWidth(17*s).Height(15*s).Padding(0, 4*s).Radius(radiusChip * s).Background(tint).Center().Children(func() {
+				ui.Box(c).Absolute().Right(-7*s).Top(-5*s).MinWidth(17*s).Height(15*s).Padding(0, 4*s).Radius(radiusBadge).Background(tint).Center().Children(func() {
 					ui.Text(c, strconv.Itoa(len(marker.hits))).FontSize(9 * s).Bold().TextColor(panel)
 				})
 			} else {
@@ -226,7 +226,7 @@ func (a *App) seedMapMarkerGroup(c *ui.Context, v *seedMapView) {
 	scrollArea(c, "seedmap-group-scroll").Grow(1).MinHeight(0).FillWidth().Children(func() {
 		ui.Column(c).FillWidth().Gap(4 * s).Children(func() {
 			for i, hit := range v.markerGroup {
-				b := ui.ButtonBase(c.Key("seedmap-group-item-" + strconv.Itoa(i))).Label(a.seedMapHitLabel(hit)).FillWidth().Padding(8 * s).Radius(radiusControl * s).Gap(8 * s).AlignItems(ui.Center).Background(panel)
+				b := ui.ButtonBase(c.Key("seedmap-group-item-" + strconv.Itoa(i))).Label(a.seedMapHitLabel(hit)).FillWidth().Padding(8 * s).Radius(radiusControl).Gap(8 * s).AlignItems(ui.Center).Background(panel)
 				b.Children(func() {
 					ui.Icon(c, icons[seedMapStructureIcon(hit.ID)]).Size(18*s, 18*s).TextColor(seedMapMarkerColor(hit.ID)).Shrink(0)
 					ui.Column(c).Grow(1).MinWidth(0).Gap(4 * s).Children(func() {

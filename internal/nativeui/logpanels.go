@@ -83,7 +83,7 @@ func metricRule(c *ui.Context) {
 // sessionHeader summarizes the selected run: what, how long, on what.
 func (a *App) sessionHeader(c *ui.Context, g *launcher.GameSession, scope string, sess []launcher.GameSession) {
 	s := uiScale(c)
-	ui.Row(c.Key("log-summary")).Label("日志摘要").FillWidth().Height(64*s).Shrink(0).Padding(0, 16*s).Gap(20*s).Radius(radiusCard*s).Background(ui.RGBA(255, 255, 255, .72)).Border(1, glassEdge).AlignItems(ui.Center).Children(func() {
+	glass(ui.Row(c.Key("log-summary")).Label("日志摘要").FillWidth().Height(64*s).Shrink(0).Padding(0, 16*s).Gap(20*s).AlignItems(ui.Center), radiusCard, s).Children(func() {
 		// With 2+ sessions the switcher already names the pack, so the
 		// header keeps only the state; one session shows name and state.
 		// In a pack's tab the hero above already shows the name, Minecraft
@@ -169,7 +169,7 @@ func (a *App) fileHeader(c *ui.Context) bool {
 			f = &lv.recent[i]
 		}
 	}
-	ui.Row(c.Key("log-summary")).Label("日志摘要").FillWidth().Height(64*s).Shrink(0).Padding(0, 16*s).Gap(20*s).Radius(radiusCard*s).Background(ui.RGBA(255, 255, 255, .72)).Border(1, glassEdge).AlignItems(ui.Center).Children(func() {
+	glass(ui.Row(c.Key("log-summary")).Label("日志摘要").FillWidth().Height(64*s).Shrink(0).Padding(0, 16*s).Gap(20*s).AlignItems(ui.Center), radiusCard, s).Children(func() {
 		back = fixedButton(c, "log-file-back", a.L("logpanels.back"), "chevron-left", 0, btnSm*s, false, false)
 		ui.Column(c).Gap(4 * s).Grow(1).MinWidth(0).Children(func() {
 			ui.Text(c, filepath.Base(lv.file)).FontSize(typeCallout * s).FontWeight(700).TextColor(ink).SingleLine()
@@ -196,17 +196,18 @@ func (a *App) crashCard(c *ui.Context, g *launcher.GameSession) {
 	if a.isEN() {
 		cause, advice = in.CauseEn, in.AdviceEn
 	}
-	ui.Row(c.Key("log-crash")).FillWidth().Height(106*s).Shrink(0).Padding(0, 16*s).Gap(16*s).Radius(radiusCard*s).Background(ui.Hex("#ff3b30").Alpha(.06)).Border(1, ui.Hex("#ff3b30").Alpha(.22)).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Size(34*s, 34*s).Radius(radiusControl * s).Background(ui.Hex("#ff3b30").Alpha(.12)).Center().Shrink(0).Children(func() {
-			ui.Icon(c, icons["info"]).Size(16*s, 16*s).TextColor(ui.Hex("#d70015"))
+	p := activePalette
+	ui.Row(c.Key("log-crash")).FillWidth().Height(106*s).Shrink(0).Padding(0, 16*s).Gap(16*s).Radius(radiusCard).Background(p.DangerSurface).Border(1, p.DangerBorder).AlignItems(ui.Center).Children(func() {
+		ui.Box(c).Size(34*s, 34*s).Radius(radiusControl).Background(p.Danger.Alpha(.14)).Center().Shrink(0).Children(func() {
+			ui.Icon(c, icons["info"]).Size(16*s, 16*s).TextColor(p.Danger)
 		})
 		ui.Column(c).Grow(1).MinWidth(0).Gap(4 * s).Children(func() {
-			ui.Text(c, a.L("logpanels.probable_cause")).FontSize(typeCaption2 * s).FontWeight(600).TextColor(ui.Hex("#d70015")).NoWrap()
-			tooltip(c, ui.Text(c, cause).FontSize(typeCallout*s).FontWeight(700).TextColor(ink).SingleLine(), cause)
+			ui.Text(c, a.L("logpanels.probable_cause")).FontSize(typeCaption2 * s).FontWeight(600).TextColor(p.Danger).NoWrap()
+			tooltip(c, ui.Text(c, cause).FontSize(typeCallout*s).FontWeight(700).TextColor(p.Text).SingleLine(), cause)
 			ui.Row(c).Gap(8 * s).AlignItems(ui.Center).MinWidth(0).Children(func() {
 				if in.Mod != "" {
-					ui.Row(c).Shrink(0).Padding(4*s, 8*s).Radius(radiusPill).Background(ui.Hex("#ff3b30").Alpha(.12)).Children(func() {
-						ui.Text(c, a.L("logpanels.mod")+in.Mod).FontSize(typeCaption2 * s).FontWeight(700).TextColor(ui.Hex("#d70015")).NoWrap()
+					ui.Row(c).Shrink(0).Padding(4*s, 8*s).Radius(radiusPill).Background(p.Danger.Alpha(.14)).Children(func() {
+						ui.Text(c, a.L("logpanels.mod")+in.Mod).FontSize(typeCaption2 * s).FontWeight(700).TextColor(p.Danger).NoWrap()
 					})
 				}
 				tooltip(c, ui.Text(c, advice).FontSize(typeFootnote*s).TextColor(inkSecondary).SingleLine().Shrink(1).MinWidth(0), advice)
@@ -247,12 +248,13 @@ func (a *App) logToolbar(c *ui.Context, cur *launcher.GameSession, sk string) {
 			if k == "info" || k == "debug" {
 				fg = inkSecondary
 			}
-			b := ui.ButtonBase(c.Key("log-level-" + k)).Label(text).Height(btnSm * s).PaddingX(12 * s).Gap(8 * s).Radius(radiusPill).AlignItems(ui.Center).Shrink(0)
-			bg, edge := ui.RGBA(255, 255, 255, .7), line
+			p := activePalette
+			b := ui.ButtonBase(c.Key("log-level-" + k)).Label(text).Height(btnSm * s).PaddingX(12 * s).Gap(8 * s).Radius(radiusButton).AlignItems(ui.Center).Shrink(0).Cursor(ui.CursorPointer)
+			bg, edge := settingsGlassControlBg(p, false), settingsGlassCardBorder(p)
 			if sel {
-				bg, edge = accentSoft, accent.Alpha(.45)
+				bg, edge = p.AccentSurface, p.AccentBorder
 			} else if b.Hovered() {
-				bg = panel
+				bg = settingsGlassControlBg(p, true)
 			}
 			b.Background(b.AnimateColor("bg", bg, fastAnim)).Border(1, edge)
 			if b.Children(func() {
@@ -360,7 +362,7 @@ func (a *App) logEmpty(c *ui.Context, r *launcher.Instance, scope string) {
 			})
 		}()
 	}
-	ui.Row(c.Key("log-empty")).Font(uiSansFamily()).FillWidth().MinHeight(108*s).Shrink(0).Padding(16*s, 20*s).Gap(16*s).Radius(radiusCard*s).Background(ui.RGBA(255, 255, 255, .76)).Border(1, glassEdge).AlignItems(ui.Center).Children(func() {
+	glass(ui.Row(c.Key("log-empty")).Font(uiSansFamily()).FillWidth().MinHeight(108*s).Shrink(0).Padding(16*s, 20*s).Gap(16*s).AlignItems(ui.Center), radiusCard, s).Children(func() {
 		emptyArtwork(c, "log-idle", "terminal", .8*s)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(4 * s).Children(func() {
 			ui.Text(c, a.L("logpanels.no_game_is_running")).FontSize(typeHeadline * s).FontWeight(600).TextColor(inkSecondary).FillWidth()
@@ -381,20 +383,21 @@ func (a *App) logEmpty(c *ui.Context, r *launcher.Instance, scope string) {
 		return
 	}
 	scrollArea(c, a.logScrollKey()+"-recent").Label("日志文件列表").FillWidth().Grow(1).Basis(0).MinHeight(0).Children(func() {
-		ui.Column(c.Key("log-recent")).FillWidth().Radius(radiusCard*s).Background(ui.RGBA(255, 255, 255, .72)).Border(1, glassEdge).Padding(8 * s).Gap(4 * s).Children(func() {
+		p := activePalette
+		glass(ui.Column(c.Key("log-recent")).FillWidth().Padding(8*s).Gap(4*s), radiusCard, s).Children(func() {
 			for _, f := range lv.recent {
 				f := f
 				folderHit := false
-				b := ui.ButtonBase(c.Key("log-recent-" + f.Name)).Label(f.Name).FillWidth().Height(44 * s).PaddingX(12 * s).Gap(12 * s).Radius(radiusControl * s).AlignItems(ui.Center)
+				b := ui.ButtonBase(c.Key("log-recent-" + f.Name)).Label(f.Name).FillWidth().Height(44 * s).PaddingX(12 * s).Gap(12 * s).Radius(radiusControl).AlignItems(ui.Center).Cursor(ui.CursorPointer)
 				if b.Hovered() {
-					b.Background(ui.RGBA(120, 130, 160, .10))
+					b.Background(settingsGlassHoverBg(p))
 				}
 				if b.Children(func() {
-					col, kind, ic := accent, a.L("logpanels.log"), "doc"
+					col, kind, ic := p.Accent, a.L("logpanels.log"), "doc"
 					if f.Kind == "crash" {
-						col, kind, ic = ui.Hex("#d70015"), a.L("logpanels.crash_report"), "info"
+						col, kind, ic = p.Danger, a.L("logpanels.crash_report"), "info"
 					}
-					ui.Box(c).Size(26*s, 26*s).Radius(radiusChip * s).Background(col.Alpha(.10)).Center().Shrink(0).Children(func() {
+					ui.Box(c).Size(26*s, 26*s).Radius(radiusBadge).Background(col.Alpha(.10)).Center().Shrink(0).Children(func() {
 						ui.Icon(c, icons[ic]).Size(13*s, 13*s).TextColor(col)
 					})
 					tooltip(c, ui.Text(c, f.Name).FontSize(typeFootnote*s).FontWeight(600).TextColor(ink).SingleLine().Grow(1).MinWidth(0), f.Name)

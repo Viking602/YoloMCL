@@ -17,6 +17,7 @@ internal/
     vault/               Account credential protection
   nativeui/              Native views, interaction state and presentation
     assets/              Embedded fonts, icons and images
+    kubai/               Lazily parsed MyGo vector icons
   mcworld/               Read-only saved chunk and level metadata
   structure3d/           Structure assembly, layered assets and software rendering
   worldgen/              Structure randomness and versioned generation data
@@ -35,7 +36,7 @@ build/                   Release packages
 ```text
 main -> app
 app -> launcher, nativeui, buildinfo
-nativeui -> launcher, buildinfo, i18n, cubiomes, structure3d, worldgen
+nativeui -> launcher, buildinfo, i18n, cubiomes, structure3d, worldgen, nativeui/kubai
 launcher -> cubiomes, cubiomes/modjar, config, i18n, mcworld, structure3d, worldgen,
             launcher/{memory,proctree,textenc,vault}
 cubiomes/modjar -> cubiomes

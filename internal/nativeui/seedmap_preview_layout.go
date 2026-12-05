@@ -15,7 +15,7 @@ import (
 func (a *App) seedMapStructurePreviewPanel(c *ui.Context, v *seedMapView, p *seedMapStructurePreview, bounds ui.Rect, s float32, expanded bool) {
 	frame := ui.Column(c.Key("seedmap-structure3d")).Label(a.L("seedmap.structure_preview.window")).
 		Absolute().Left(bounds.X).Top(bounds.Y).Width(bounds.W).Height(bounds.H).
-		Padding(previewPad*s).Gap(space2*s).Radius(radiusChrome*s).Background(panel).Border(1, line).Clip().
+		Padding(previewPad*s).Gap(space2*s).Radius(radiusChrome).Background(panel).Border(1, line).Clip().
 		Shadow(0, 8*s, 24*s, -6*s, ui.RGBA(0, 0, 0, .14))
 	frame.Role(ui.RoleDialog).Focusable().AutoFocus().FocusRing(false)
 	frame.Bind(&v.previewPanelFocus)
@@ -33,7 +33,7 @@ func (a *App) seedMapStructurePreviewPanel(c *ui.Context, v *seedMapView, p *see
 		head.Children(func() {
 			ui.Row(c).Grow(1).MinWidth(0).Gap(8 * s).GapY(4 * s).Wrap().AlignItems(ui.Center).Children(func() {
 				ui.Text(c, a.L("seedmap.structure_preview")).Font(uiSansFamily()).FontSize(typeCallout * s).Bold().TextColor(ink).NoWrap().Shrink(0)
-				ui.Box(c.Key("seedmap-structure3d-alpha")).Shrink(0).Padding(4*s, 8*s).Radius(radiusMin * s).Background(accent.Alpha(.12)).Children(func() {
+				ui.Box(c.Key("seedmap-structure3d-alpha")).Shrink(0).Padding(4*s, 8*s).Radius(radiusBadge).Background(accent.Alpha(.12)).Children(func() {
 					ui.Text(c, a.L("seedmap.alpha")).FontSize(typeCaption * s).Bold().TextColor(accent).NoWrap()
 				})
 			})
@@ -79,7 +79,7 @@ func (a *App) seedMapStructurePreviewPanel(c *ui.Context, v *seedMapView, p *see
 				msg := func(title, body, detail string) {
 					measure := max(1, min(30*typeCaption*s, bounds.W-(2*previewPad+scrollGutter+40)*s-2))
 					ui.Column(c.Key("seedmap-structure3d-msg")).FillWidth().Grow(1).Basis(0).MinHeight(200 * s).
-						Radius(nestedRadius(radiusChrome, previewPad) * s).Background(ui.Hex("#e8ecef")).Padding(20 * s).Gap(8 * s).
+						Radius(nestedRadius(radiusChrome, previewPad)).Background(activePalette.Surface).Padding(20 * s).Gap(8 * s).
 						Font(uiSansFamily()).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
 						// Keep short messages centered together on a compact
 						// measure, with balanced wrapping in narrow previews.
@@ -164,7 +164,7 @@ func (a *App) seedMapStructurePreviewInfo(c *ui.Context, p *seedMapStructurePrev
 		key, detailKey = "seedmap.structure_preview.layout_seeded", p.layoutDetailKey
 	}
 	ui.Column(c.Key("seedmap-structure3d-info")).Label(a.L("seedmap.structure_preview.information")).
-		FillWidth().MinWidth(0).Shrink(0).Padding(space2 * s).Gap(space2 * s).Radius(nestedRadius(radiusChrome, previewPad) * s).Background(raised).Children(func() {
+		FillWidth().MinWidth(0).Shrink(0).Padding(space2 * s).Gap(space2 * s).Radius(nestedRadius(radiusChrome, previewPad)).Background(raised).Children(func() {
 		if p.loading {
 			ui.Text(c, a.L("seedmap.structure_preview.terrain_loading")).FillWidth().MinWidth(0).Font(uiSansFamily()).FontSize(typeCaption * s).TextColor(accent)
 		}

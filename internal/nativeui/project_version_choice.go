@@ -27,7 +27,7 @@ func (a *App) projectMinecraftChoice(c *ui.Context, versions []string) bool {
 		st.text = selected
 	}
 	wasOpen := st.open
-	row := ui.Row(c.Key("project-mc-box")).FillWidth().Height(btnMd*s).Padding(0, space4*s).Font(uiSansFamily()).Radius(radiusControl * s).AlignItems(ui.Center).Gap(space2 * s)
+	row := ui.Row(c.Key("project-mc-box")).FillWidth().Height(btnMd*s).Padding(0, space4*s).Font(uiSansFamily()).Radius(radiusControl).AlignItems(ui.Center).Gap(space2 * s)
 	var cb ui.ComboboxParts
 	arrowClicked := false
 	row.Children(func() {

@@ -2,6 +2,7 @@ package nativeui
 
 import (
 	"fmt"
+	"math"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -16,9 +17,9 @@ func (a *App) discoverView(c *ui.Context) {
 	s := uiScale(c)
 	a.normalizeStateValues()
 	a.ensureZhNames()
-	ui.Row(c.Key("discover-split")).Label("发现视图").Fill().Gap(0).AlignItems(ui.Stretch).Children(func() {
+	ui.Row(c.Key("discover-split")).Label("发现视图").Fill().Gap(10).AlignItems(ui.Stretch).Children(func() {
 		a.discoverRail(c)
-		contentPanel(ui.Column(c.Key("discover-panel")), s).Grow(1).Basis(0).MinWidth(0).Children(func() {
+		atelierStageIsland(c, "discover-panel", "", func() {
 			a.discoverToolbar(c)
 			sc := ui.Scroll(c.Key("page-scroll-discover")).TrackScroll(&a.discoverMotion.scroll.st)
 			sc = overlayScrollbar(sc, &a.discoverMotion.scroll)
@@ -34,137 +35,155 @@ func (a *App) discoverView(c *ui.Context) {
 func (a *App) discoverRail(c *ui.Context) {
 	s := uiScale(c)
 	t := a.tr()
-	ui.Column(c.Key("discover-rail")).Label("发现筛选").Width(instListWidth*s).Shrink(0).FillHeight().Padding(20*s, 16*s, 16*s, 16*s).Gap(20 * s).Children(func() {
-		// Source: Lobe Segmented-styled control with the providers' own logos.
-		ui.Row(c.Key("discover-source")).Label("来源").FillWidth().Padding(3*s).Gap(3*s).Radius(radiusPanel*s).Background(lobeLight.FillSecondary).Border(1, lobeLight.FillQuaternary).Children(func() {
-			for _, src := range []struct {
-				key, name string
-			}{{"modrinth", "Modrinth"}, {"curseforge", "CurseForge"}, {"horizon", "Horizon"}} {
-				it := src
-				sel := a.provider == it.key
-				b := ui.ButtonBase(c.Key("brand-" + it.key)).Label(it.name).Grow(1).Basis(0).Height(30 * s).Gap(5 * s).Radius(radiusControl * s).Justify(ui.Center).AlignItems(ui.Center)
-				bg, edge := ui.Transparent, ui.Transparent
-				if sel {
-					bg, edge = panel, lineStrong
-					b.Shadow(0, s, 2*s, 0, ui.RGBA(0, 0, 0, .05))
-				} else if b.Hovered() {
-					bg = lobeLight.FillTertiary
-				}
-				b.Background(b.AnimateColor("bg", bg, fastAnim)).Border(1, b.AnimateColor("edge", edge, fastAnim))
-				fg := inkSecondary
-				if sel || b.Hovered() {
-					fg = ink
-				}
-				if b.Children(func() {
-					renderSourceLogo(c, it.key, 13*s)
-					ui.Text(c, it.name).FontSize(typeCaption * s).FontWeight(600).TextColor(fg).NoWrap()
-				}).Clicked() && !sel {
-					a.provider = it.key
-					if it.key == "horizon" && normalizeResourceType(a.resourceType) == "modpack" {
-						a.resourceType = t.DiscoverTypeMod
+	p := activePalette
+	trackBg, trackBd := glassChoiceTrackColors(p)
+	atelierSidebarIsland(c, "discover-rail", instListWidth*s, func(col ui.Element) {
+		col.Label("发现筛选").Children(func() {
+			ui.Column(c).Fill().Padding(16*s, 14*s, 14*s, 14*s).Gap(18 * s).Children(func() {
+				// Source: Akivili glass segmented track with elastic sliding active pill.
+				srcTrack := ui.Row(c.Key("discover-source")).Label("来源").FillWidth().Padding(3*s).Gap(3*s).Radius(radiusButton).Background(trackBg).Border(1, trackBd)
+				paintSrcPill := func(pt *ui.Painter, pr ui.Rect, alpha float32) {
+					if alpha <= 0.01 || pr.W <= 0 || pr.H <= 0 {
+						return
 					}
-					a.search()
+					paintLiquidActivePill(pt, pr, radiusButton, p, alpha, false)
 				}
-			}
-		})
-		// Type: unified Lobe elevated rail rows matching the instance and install rails.
-		ui.Column(c).FillWidth().Gap(4 * s).Children(func() {
-			railTitle(c, a.L("discover.type"))
-			for _, ty := range []struct{ label, key, icon string }{
-				{t.DiscoverTypeModpack, "modpack", "layers"},
-				{t.DiscoverTypeMod, "mod", "mods"},
-				{t.DiscoverTypeRP, "resourcepack", "cube"},
-				{t.DiscoverTypeShader, "shader", "sun"},
-			} {
-				if a.provider == "horizon" && ty.key == "modpack" {
-					continue
-				}
-				it := ty
-				sel := normalizeResourceType(a.resourceType) == it.key
-				b := ui.ButtonBase(c.Key("discover-type-"+it.key)).Label(it.label).FillWidth().Height(38*s).Padding(0, 12*s, 0, 14*s).Gap(10 * s).Radius(radiusRow * s).AlignItems(ui.Center)
-				bg, edge, fg, ic := ui.Transparent, ui.Transparent, inkSecondary, muted
-				if sel {
-					bg, edge, fg, ic = panel, lineStrong, ink, lobePrimary
-					b.Shadow(0, s, 2*s, 0, ui.RGBA(0, 0, 0, .04))
-					b.Draw(func(p *ui.Painter, rect ui.Rect) {
-						barH := rect.H * .44
-						p.Fill(ui.Rect{X: rect.X + 3*s, Y: rect.Y + (rect.H-barH)/2, W: 2.5 * s, H: barH}, lobePrimary, 1.25*s)
-					})
-				} else if b.Hovered() {
-					bg, fg, ic = lobeLight.FillTertiary, ink, inkSecondary
-				}
-				b.Background(b.AnimateColor("bg", bg, fastAnim)).Border(1, b.AnimateColor("edge", edge, fastAnim))
-				weight := 500
-				if sel {
-					weight = 650
-				}
-				if b.Children(func() {
-					ui.Icon(c, icons[it.icon]).Size(15*s, 15*s).TextColor(ic).Shrink(0)
-					ui.Text(c, it.label).FontSize(typeCallout * s).FontWeight(weight).TextColor(fg).SingleLine()
-					ui.Spacer(c).Grow(1)
-				}).Clicked() && !sel {
-					a.resourceType = it.label
-					a.search()
-				}
-			}
-		})
-		ui.Column(c).FillWidth().Gap(8 * s).Children(func() {
-			railTitle(c, a.L("discover.filters"))
-			a.discoverVersionFilter(c)
-			kind := normalizeResourceType(a.resourceType)
-			if a.provider != "horizon" && (kind == "mod" || kind == "modpack") {
-				if loaderSelectBox(c, "discover-loader", t.DiscoverFilterLoader, &a.filterLoader, []string{t.LoaderAll, t.LoaderFabric, t.LoaderForge, t.LoaderNeoForge, t.LoaderQuilt}).FillWidth().Changed() {
-					a.search()
-				}
-			}
-			if selectBox(c, "discover-sort", t.DiscoverSortRelevance, &a.searchSort, []string{t.DiscoverSortRelevance, t.DiscoverSortDownloads, t.DiscoverSortUpdated}).FillWidth().Changed() {
-				a.search()
-			}
-			if v := a.gameVersion(); v != nil && kind != "modpack" {
-				wantHorizon := strings.EqualFold(v.Loader, "horizon") && kind == "mod" && a.provider != "horizon"
-				if a.filterMC != v.Minecraft || wantHorizon {
-					b := ui.ButtonBase(c.Key("discover-use-inst")).Label(a.L("discover.use_this_instance_s_version")).Height(28 * s).PaddingX(8 * s).Radius(radiusChip * s).Gap(8 * s).AlignItems(ui.Center)
-					bg := ui.Transparent
-					if b.Hovered() {
-						bg = accentSoft
-					}
-					b.Background(b.AnimateColor("bg", bg, fastAnim))
-					if b.Children(func() {
-						ui.Icon(c, icons["refresh"]).Size(11*s, 11*s).TextColor(accent)
-						ui.Text(c, fmt.Sprintf(a.L("discover.use_this_instance_s"), v.Minecraft)).FontSize(typeFootnote * s).FontWeight(600).TextColor(accent).NoWrap()
-					}).Clicked() {
-						a.filterMC = v.Minecraft
-						a.discoverMCText = v.Minecraft
-						if strings.EqualFold(v.Loader, "horizon") {
-							if kind == "mod" || kind == "shader" {
-								a.provider = "horizon"
-							}
-						} else if kind == "mod" {
-							if a.provider == "horizon" {
-								a.provider = "modrinth"
-							}
-							a.filterLoader = a.loaderDisplay(v.Loader)
+				var srcItems []elasticPillItem
+				srcTrack.Children(func() {
+					for _, src := range []struct {
+						key, name string
+					}{{"modrinth", "Modrinth"}, {"curseforge", "CurseForge"}, {"horizon", "Horizon"}} {
+						it := src
+						sel := a.provider == it.key
+						b := ui.ButtonBase(c.Key("brand-" + it.key)).Label(it.name).Grow(1).Basis(0).Height(30 * s).Gap(5 * s).Radius(radiusButton).Justify(ui.Center).AlignItems(ui.Center).Cursor(ui.CursorPointer)
+						if !sel && b.Hovered() {
+							b.Background(settingsGlassHoverBg(p))
 						}
+						fg := p.TextMuted
+						if sel || b.Hovered() {
+							fg = p.Text
+						}
+						if b.Children(func() {
+							renderSourceLogo(c, it.key, 13*s)
+							ui.Text(c, it.name).FontSize(typeCaption * s).FontWeight(600).TextColor(fg).NoWrap()
+						}).Clicked() && !sel {
+							a.provider = it.key
+							if it.key == "horizon" && normalizeResourceType(a.resourceType) == "modpack" {
+								a.resourceType = t.DiscoverTypeMod
+							}
+							a.search()
+						}
+						srcItems = append(srcItems, elasticPillItem{Key: it.key, El: b})
+					}
+				})
+				attachElasticPill(c, srcTrack, "discover-src", a.provider, srcItems, elasticPillOpts{
+					Axis:            elasticPillHorizontal,
+					MaxCrossSqueeze: 0.09,
+					ReduceMotion:    a.reduceMotion(c),
+					Instant:         a.themeWave.active,
+				}, paintSrcPill)
+
+				// Type: Akivili Liquid Glass active rail rows.
+				ui.Column(c).FillWidth().Gap(4 * s).Children(func() {
+					railTitle(c, a.L("discover.type"))
+					for _, ty := range []struct{ label, key, icon string }{
+						{t.DiscoverTypeModpack, "modpack", "layers"},
+						{t.DiscoverTypeMod, "mod", "mods"},
+						{t.DiscoverTypeRP, "resourcepack", "cube"},
+						{t.DiscoverTypeShader, "shader", "sun"},
+					} {
+						if a.provider == "horizon" && ty.key == "modpack" {
+							continue
+						}
+						it := ty
+						sel := normalizeResourceType(a.resourceType) == it.key
+						b := ui.ButtonBase(c.Key("discover-type-"+it.key)).Label(it.label).FillWidth().Height(38*s).Padding(0, 12*s, 0, 14*s).Gap(10 * s).Radius(radiusRow).AlignItems(ui.Center).Cursor(ui.CursorPointer)
+						bg, fg, ic := ui.Transparent, p.TextMuted, p.TextSubtle
+						if sel {
+							fg, ic = p.Text, p.Accent
+							b.Draw(func(pt *ui.Painter, rect ui.Rect) {
+								paintLiquidActivePill(pt, rect, radiusRow, p, 1, false)
+								barH := rect.H * .44
+								pt.Fill(ui.Rect{X: rect.X + 3*s, Y: rect.Y + (rect.H-barH)/2, W: 2.5 * s, H: barH}, p.Accent, 1.25*s)
+							})
+						} else if b.Hovered() {
+							bg, fg, ic = settingsGlassHoverBg(p), p.Text, p.TextMuted
+						}
+						b.Background(b.AnimateColor("bg", bg, fastAnim))
+						weight := 500
+						if sel {
+							weight = 650
+						}
+						if b.Children(func() {
+							ui.Icon(c, icons[it.icon]).Size(15*s, 15*s).TextColor(ic).Shrink(0)
+							ui.Text(c, it.label).FontSize(typeCallout * s).FontWeight(weight).TextColor(fg).SingleLine()
+							ui.Spacer(c).Grow(1)
+						}).Clicked() && !sel {
+							a.resourceType = it.label
+							a.search()
+						}
+					}
+				})
+				ui.Column(c).FillWidth().Gap(8 * s).Children(func() {
+					railTitle(c, a.L("discover.filters"))
+					a.discoverVersionFilter(c)
+					kind := normalizeResourceType(a.resourceType)
+					if a.provider != "horizon" && (kind == "mod" || kind == "modpack") {
+						if loaderSelectBox(c, "discover-loader", t.DiscoverFilterLoader, &a.filterLoader, []string{t.LoaderAll, t.LoaderFabric, t.LoaderForge, t.LoaderNeoForge, t.LoaderQuilt}).FillWidth().Changed() {
+							a.search()
+						}
+					}
+					if selectBox(c, "discover-sort", t.DiscoverSortRelevance, &a.searchSort, []string{t.DiscoverSortRelevance, t.DiscoverSortDownloads, t.DiscoverSortUpdated}).FillWidth().Changed() {
 						a.search()
 					}
-				}
-			}
-		})
-		a.discoverCatsRail(c)
-		ui.Spacer(c).Grow(1)
-		if r := a.root(); r != nil && normalizeResourceType(a.resourceType) != "modpack" {
-			ui.Row(c).FillWidth().Padding(10*s, 12*s).Radius(radiusControl*s).Background(panel).Border(1, line).Gap(10 * s).AlignItems(ui.Center).Children(func() {
-				a.instIcon(c, *r, a.gameVersion(), 26*s)
-				ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2 * s).Children(func() {
-					label(c, a.L("discover.installs_to")).FontSize(typeCaption * s)
-					name := r.Name
-					if v := a.gameVersion(); v != nil {
-						name, _ = a.cardText(*r, *v)
+					if v := a.gameVersion(); v != nil && kind != "modpack" {
+						wantHorizon := strings.EqualFold(v.Loader, "horizon") && kind == "mod" && a.provider != "horizon"
+						if a.filterMC != v.Minecraft || wantHorizon {
+							b := ui.ButtonBase(c.Key("discover-use-inst")).Label(a.L("discover.use_this_instance_s_version")).Height(28 * s).PaddingX(8 * s).Radius(radiusButton).Gap(8 * s).AlignItems(ui.Center)
+							bg := ui.Transparent
+							if b.Hovered() {
+								bg = accentSoft
+							}
+							b.Background(b.AnimateColor("bg", bg, fastAnim))
+							if b.Children(func() {
+								ui.Icon(c, icons["refresh"]).Size(11*s, 11*s).TextColor(accent)
+								ui.Text(c, fmt.Sprintf(a.L("discover.use_this_instance_s"), v.Minecraft)).FontSize(typeFootnote * s).FontWeight(600).TextColor(accent).NoWrap()
+							}).Clicked() {
+								a.filterMC = v.Minecraft
+								a.discoverMCText = v.Minecraft
+								if strings.EqualFold(v.Loader, "horizon") {
+									if kind == "mod" || kind == "shader" {
+										a.provider = "horizon"
+									}
+								} else if kind == "mod" {
+									if a.provider == "horizon" {
+										a.provider = "modrinth"
+									}
+									a.filterLoader = a.loaderDisplay(v.Loader)
+								}
+								a.search()
+							}
+						}
 					}
-					ui.Text(c, name).FontSize(typeFootnote * s).FontWeight(600).TextColor(ink).SingleLine().FillWidth().MinWidth(0)
 				})
+				a.discoverCatsRail(c)
+				ui.Spacer(c).Grow(1)
+				if r := a.root(); r != nil && normalizeResourceType(a.resourceType) != "modpack" {
+					v := a.gameVersion()
+					ui.Row(c).FillWidth().Padding(10*s, 12*s).Radius(radiusControl).Material(settingsGlassCardMaterial(p)).Border(1, settingsGlassCardBorder(p)).Gap(10 * s).AlignItems(ui.Center).Children(func() {
+						a.instIcon(c, *r, v, 26*s)
+						ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2 * s).Children(func() {
+							label(c, a.L("discover.installs_to")).FontSize(typeCaption * s)
+							name := r.Name
+							if v != nil {
+								name = a.nameOf(*r, *v).Title
+							}
+							ui.Text(c, name).FontSize(typeFootnote * s).FontWeight(600).TextColor(p.Text).SingleLine().FillWidth().MinWidth(0)
+						})
+					})
+				}
 			})
-		}
+		})
 	})
 }
 
@@ -176,7 +195,8 @@ func railTitle(c *ui.Context, text string) {
 func (a *App) discoverToolbar(c *ui.Context) {
 	s := uiScale(c)
 	t := a.tr()
-	ui.Column(c).FillWidth().Shrink(0).Background(panel).Children(func() {
+	p := activePalette
+	ui.Column(c).FillWidth().Shrink(0).Children(func() {
 		ui.Row(c.Key("discover-toolbar")).Label("搜索栏").FillWidth().Padding(16*s, pageGutter*s, 14*s).Gap(10 * s).AlignItems(ui.Center).Shrink(0).Children(func() {
 			in := textField(c.Key("discover-query"), &a.query).Placeholder(t.DiscoverSearchHint).Label(t.DiscoverSearchAria).Grow(1).Basis(0).MinWidth(160 * s)
 			submit := in.Submitted()
@@ -184,9 +204,9 @@ func (a *App) discoverToolbar(c *ui.Context) {
 				submit = true
 			}
 			if strings.TrimSpace(a.query) != "" {
-				cb := ui.ButtonBase(c.Key("discover-query-clear")).Label(a.L("discover.clear_search")).Size(24*s, 24*s).Radius(radiusPill).Center().Shrink(0)
+				cb := ui.ButtonBase(c.Key("discover-query-clear")).Label(a.L("discover.clear_search")).Size(24*s, 24*s).Radius(radiusButton).Center().Shrink(0).Cursor(ui.CursorPointer)
 				if cb.Hovered() {
-					cb.Background(lobeLight.FillSecondary)
+					cb.Background(settingsGlassHoverBg(p))
 				}
 				if cb.Children(func() {
 					ui.Icon(c, icons["cross"]).Size(12*s, 12*s).TextColor(muted)
@@ -217,9 +237,9 @@ func (a *App) discoverToolbar(c *ui.Context) {
 }
 
 // installedProject reports whether the current instance already has the
-// project (mods matched by source and project ID).
+// project (O(1) cached set lookup instead of scanning hundreds of mods per card per frame).
 func (a *App) installedProject(p launcher.Project) bool {
-	if p.Type != "mod" {
+	if p.Type != "mod" || p.ID == "" {
 		return false
 	}
 	r := a.root()
@@ -230,12 +250,30 @@ func (a *App) installedProject(p launcher.Project) bool {
 	if e, ok := a.addonCache[r.ID+"|"+r.SelectedVersion+"|mods"]; ok {
 		mods = e.mods
 	}
-	for _, m := range mods {
-		if m.ProjectID == p.ID && strings.EqualFold(m.Source, p.Source) {
-			return true
+	n := len(mods)
+	if n == 0 {
+		return false
+	}
+	cache := &a.installedModCache
+	ptr := &mods[0]
+	firstID, lastID := mods[0].ProjectID, mods[n-1].ProjectID
+	if cache.dataPtr != ptr || cache.dataLen != n || cache.firstID != firstID || cache.lastID != lastID {
+		set := make(map[string]struct{}, n)
+		for i := range mods {
+			if mods[i].ProjectID != "" {
+				set[strings.ToLower(mods[i].Source)+"|"+mods[i].ProjectID] = struct{}{}
+			}
+		}
+		*cache = cachedInstalledMods{
+			dataPtr: ptr,
+			dataLen: n,
+			firstID: firstID,
+			lastID:  lastID,
+			keys:    set,
 		}
 	}
-	return false
+	_, ok := cache.keys[strings.ToLower(p.Source)+"|"+p.ID]
+	return ok
 }
 
 func (a *App) discoverResults(c *ui.Context) {
@@ -273,17 +311,34 @@ func (a *App) discoverResults(c *ui.Context) {
 
 func (a *App) discoverCard(c *ui.Context, p launcher.Project, index, columns int) ui.Element {
 	s := uiScale(c)
-	b := ui.ButtonBase(c.Key("card-"+discoverProjectKey(p))).Label("搜索结果 "+p.Title).MinWidth(0).Padding(16*s, 16*s, 16*s).Gap(12 * s).Radius(radiusCard * s).Column().Font(uiSansFamily())
+	b := ui.ButtonBase(c.Key("card-"+discoverProjectKey(p))).Label("搜索结果 "+p.Title).MinWidth(0).Padding(16*s, 16*s, 16*s).Gap(12 * s).Radius(radiusCard).Column().Font(uiSansFamily())
 	state := a.discoverMotion.cards[discoverProjectKey(p)]
 	a.animateDiscoverCard(c, b, state, index, columns)
 	ready := state.progress > .15
-	bg := panel
-	if b.Hovered() {
-		b.Shadow(0, 6*s, 18*s, 0, ui.RGBA(30, 40, 80, .09))
+	pal := activePalette
+	if glassIsSolid(pal.GlassLevel) {
+		bg := pal.SurfaceRaised
+		bd := pal.Border
+		if b.Hovered() {
+			bg = pal.SurfaceHover
+			bd = pal.BorderStrong
+			b.Shadow(0, 4*s, 12*s, -2*s, pal.Shadow)
+		}
+		b.Background(bg).Border(1, bd)
 	} else {
-		b.Shadow(0, 1*s, 3*s, 0, ui.RGBA(30, 40, 80, .05))
+		mat := settingsGlassCardMaterial(pal)
+		bd := settingsGlassCardBorder(pal)
+		sh := settingsGlassCardShadow(pal)
+		if b.Hovered() {
+			mat = translucentGlassMaterial(pal, settingsSurfaceBase(pal), 0.66, 0.56)
+			bd = settingsGlassHoverBorder(pal)
+			sh = pal.Shadow
+			b.Shadow(0, 4*s, 14*s, -2*s, sh)
+		} else {
+			b.Shadow(0, 2*s, 10*s, 0, sh)
+		}
+		b.Material(mat).Border(1, bd)
 	}
-	b.Background(bg).Border(1, ui.RGBA(60, 70, 110, .08))
 	installed := a.installedProject(p)
 	if b.Children(func() {
 		ui.Row(c).FillWidth().Gap(12 * s).AlignItems(ui.Center).Children(func() {
@@ -308,7 +363,11 @@ func (a *App) discoverCard(c *ui.Context, p launcher.Project, index, columns int
 				}
 			})
 		})
-		desc := strings.Join(strings.Fields(p.Description), " ")
+		desc := state.desc
+		if state.descSrc != p.Description {
+			desc = strings.Join(strings.Fields(p.Description), " ")
+			state.desc, state.descSrc = desc, p.Description
+		}
 		ui.Box(c).FillWidth().MinWidth(0).Height(38 * s).Children(func() {
 			e := bodyText(c, desc).FontSize(typeFootnote * s).TextColor(inkSecondary).FillWidth().MaxLines(2).Ellipsis("…")
 			textTooltip(c, e, desc, "", ui.Font{Family: uiSansFamily(), Size: typeFootnote * s}, 2)
@@ -316,15 +375,24 @@ func (a *App) discoverCard(c *ui.Context, p launcher.Project, index, columns int
 		// Whole chips only, on their own row: one that would not fit is left out.
 		tagRow := ui.Row(c.Key("dtags-" + p.Source + p.ID)).FillWidth().Height(18 * s).Clip().Gap(8 * s).AlignItems(ui.Center)
 		room := tagRow.LayoutBounds().W
+		roomBits, sBits := math.Float32bits(room), math.Float32bits(s)
+		lang := a.lang()
+		if !state.chipsValid || state.chipsLang != lang || state.chipsRoomBits != roomBits || state.chipsScaleBits != sBits {
+			state.chips = a.cardChips(p.Categories, room, s)
+			state.chipsValid = true
+			state.chipsLang = lang
+			state.chipsRoomBits = roomBits
+			state.chipsScaleBits = sBits
+		}
 		tagRow.Children(func() {
-			for _, ch := range a.cardChips(p.Categories, room, s) {
+			for _, ch := range state.chips {
 				cat, l := ch[0], ch[1]
 				id := a.catIDFor(cat)
 				if id == "" {
 					catTag(c, cat, l, false)
 					continue
 				}
-				tb := tooltip(c, ui.ButtonBase(c.Key("ctag-"+p.ID+"-"+id)).Label(l), a.L("discover.filter_by_this_tag")).Radius(radiusChip * s)
+				tb := tooltip(c, ui.ButtonBase(c.Key("ctag-"+p.ID+"-"+id)).Label(l), a.L("discover.filter_by_this_tag")).Radius(radiusButton)
 				if tb.Children(func() { catTag(c, cat, l, a.catSelected(id)) }).Clicked() && ready && !a.searchLoading && !a.catSelected(id) {
 					a.toggleCat(id)
 				}
@@ -340,7 +408,7 @@ func (a *App) discoverCard(c *ui.Context, p launcher.Project, index, columns int
 			}
 			ui.Spacer(c).Grow(1)
 			if installed {
-				ui.Row(c).Height(28 * s).PaddingX(12 * s).Gap(4 * s).Radius(radiusChip * s).Background(ui.RGBA(52, 199, 89, .12)).AlignItems(ui.Center).Shrink(0).Children(func() {
+				ui.Row(c).Height(28 * s).PaddingX(12 * s).Gap(4 * s).Radius(radiusPill).Background(ui.RGBA(52, 199, 89, .12)).AlignItems(ui.Center).Shrink(0).Children(func() {
 					ui.Icon(c, icons["check"]).Size(10*s, 10*s).TextColor(successInk)
 					ui.Text(c, a.L("discover.installed")).FontSize(typeFootnote * s).FontWeight(600).TextColor(successInk).NoWrap()
 				})

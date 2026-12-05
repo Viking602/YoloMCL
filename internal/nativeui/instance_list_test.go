@@ -79,6 +79,11 @@ func TestInstanceNamesKeepDuplicateTitlesDistinct(t *testing.T) {
 	}
 }
 
+func (a *App) instanceListItems(r *launcher.Instance) ([]instanceListRow, map[string]versionName) {
+	data := a.instanceInventory(r)
+	return data.filteredRows(a), data.names
+}
+
 func TestInstanceListRefreshesChangedValues(t *testing.T) {
 	a := &App{}
 	a.settings.Language = LangEN
@@ -162,7 +167,7 @@ func BenchmarkInstanceListFrames(b *testing.B) {
 			tt := ui.NewTester(func(c *ui.Context) {
 				c.SetTheme(theme)
 				c.AnimationFrame()
-				ui.Column(c).Fill().Children(func() { a.instanceVirtualList(c, &r) })
+				ui.Column(c).Fill().Children(func() { a.instanceVirtualList(c, &r, a.instanceInventory(&r)) })
 			}, 340, 800)
 			tt.Advance(time.Second)
 			b.ReportAllocs()

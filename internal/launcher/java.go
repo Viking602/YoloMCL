@@ -141,16 +141,8 @@ func (s *Service) LoaderVersions(ctx context.Context, loader, mc string) ([]stri
 		}
 		return out, nil
 	case "horizon":
-		releases, e := s.horizonReleases(ctx, false)
-		if e != nil {
-			return nil, e
-		}
-		for _, rel := range releases {
-			if mc == "" || rel.Minecraft == mc {
-				out = append(out, rel.BuildID)
-			}
-		}
-		return out, nil
+		builds, _, err := s.HorizonLoaderVersions(ctx, mc, false)
+		return builds, err
 	}
 	return nil, errors.New("未知加载器")
 }

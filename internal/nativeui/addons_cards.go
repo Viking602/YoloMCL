@@ -101,20 +101,39 @@ func (a *App) addonCard(c *ui.Context, it addonItem, onToggle func(), actions fu
 	s := uiScale(c)
 	primary, secondary := a.itemNames(it)
 	ui.Box(c.Key("addon-card-" + it.key)).Label("资源卡片 " + primary).Grow(1).Basis(0).MinWidth(0).FillHeight().Children(func() {
-		b := ui.ButtonBase(c.Key("toggle-"+it.key)).Label(a.L("addons_cards.toggle")+it.name).Description(it.file).Absolute().Left(0).Top(0).Right(0).Bottom(0).Radius(radiusCard*s).Clip().Padding(16*s, 16*s, 12*s).Gap(12 * s).Column()
-		bg, edge := panel, line
-		if b.Hovered() {
-			bg, edge = raised, lineStrong
+		b := ui.ButtonBase(c.Key("toggle-"+it.key)).Label(a.L("addons_cards.toggle")+it.name).Description(it.file).Absolute().Left(0).Top(0).Right(0).Bottom(0).Radius(radiusCard).Clip().Padding(16*s, 16*s, 12*s).Gap(12 * s).Column()
+		p := activePalette
+		if glassIsSolid(p.GlassLevel) {
+			bg, edge := p.SurfaceRaised, p.Border
+			if b.Hovered() {
+				bg, edge = p.SurfaceHover, p.BorderStrong
+			}
+			if !it.enabled {
+				bg = mixColor(bg, fieldColor, .7)
+			}
+			b.Background(b.AnimateColor("bg", bg, fastAnim)).Border(1, b.AnimateColor("edge", edge, fastAnim))
+		} else {
+			base := settingsSurfaceBase(p)
+			lightA, darkA := float32(0.50), float32(0.44)
+			edge := settingsGlassCardBorder(p)
+			if !it.enabled {
+				base = p.Surface
+				lightA, darkA = 0.40, 0.36
+			}
+			if b.Hovered() {
+				lightA, darkA = 0.66, 0.56
+				edge = settingsGlassHoverBorder(p)
+				b.Shadow(0, 4*s, 14*s, -2*s, p.Shadow)
+			} else {
+				b.Shadow(0, 2*s, 10*s, 0, settingsGlassCardShadow(p))
+			}
+			b.Material(translucentGlassMaterial(p, base, lightA, darkA)).Border(1, edge)
 		}
-		if !it.enabled {
-			bg = mixColor(bg, fieldColor, .7)
-		}
-		b.Background(b.AnimateColor("bg", bg, fastAnim)).Border(1, b.AnimateColor("edge", edge, fastAnim))
 		{
 			b.Description(strings.TrimSpace(it.summary + "\n" + it.file))
 			// The file name shows under the card, kept inside the window.
 			ui.TooltipBase(c, b, func(tip ui.Element) {
-				tip.MaxWidth(460*s).Padding(4*s, 8*s).Radius(radiusChip*s).Background(ui.RGBA(28, 30, 38, .92)).Shadow(0, 2*s, 8*s, 0, ui.RGBA(0, 0, 0, .2))
+				tip.MaxWidth(460*s).Padding(4*s, 8*s).Radius(radiusControl).Background(ui.RGBA(28, 30, 38, .92)).Shadow(0, 2*s, 8*s, 0, ui.RGBA(0, 0, 0, .2))
 				tip.Column().Gap(4 * s).Children(func() {
 					if it.summary != "" {
 						ui.Text(c, it.summary).FontSize(typeCaption * s).TextColor(ui.Hex("#ffffff")).FillWidth()
@@ -124,9 +143,16 @@ func (a *App) addonCard(c *ui.Context, it addonItem, onToggle func(), actions fu
 				tip.AttachTo(b, ui.AnchorBottom, ui.AnchorTop).Margin(6*s, 0, 0, 0)
 			})
 		}
-		op := b.AnimateTo("op", map[bool]float32{true: 1, false: .45}[it.enabled], motionFast)
+		targetOp := float32(1)
+		if !it.enabled {
+			targetOp = .45
+		}
+		op := b.AnimateTo("op", targetOp, motionFast)
 		if b.Children(func() {
-			header := ui.Row(c).FillWidth().Gap(12 * s).AlignItems(ui.Center).Opacity(op)
+			header := ui.Row(c).FillWidth().Gap(12 * s).AlignItems(ui.Center)
+			if op < 0.999 {
+				header.Opacity(op)
+			}
 			if it.latest != "" {
 				header.Padding(0, 16*s, 0, 0)
 			}
@@ -153,13 +179,21 @@ func (a *App) addonCard(c *ui.Context, it addonItem, onToggle func(), actions fu
 				})
 			})
 			// Two-line summary in a fixed slot so every card has the same height.
-			ui.Box(c).FillWidth().Height(36 * s).Shrink(0).Opacity(op).Children(func() {
+			sumBox := ui.Box(c).FillWidth().Height(36 * s).Shrink(0)
+			if op < 0.999 {
+				sumBox.Opacity(op)
+			}
+			sumBox.Children(func() {
 				if it.summary != "" {
 					ui.Text(c, it.summary).FillWidth().MinWidth(0).FontSize(typeFootnote * s).TextColor(inkSecondary).MaxLines(2).Ellipsis("…")
 				}
 			})
 			// Category chips, then the facts.
-			ui.Row(c).FillWidth().Height(18 * s).Shrink(0).Clip().Gap(8 * s).AlignItems(ui.Center).Opacity(op).Children(func() {
+			chipRow := ui.Row(c).FillWidth().Height(18 * s).Shrink(0).Clip().Gap(8 * s).AlignItems(ui.Center)
+			if op < 0.999 {
+				chipRow.Opacity(op)
+			}
+			chipRow.Children(func() {
 				shown := 0
 				for _, cat := range it.cats {
 					if shown >= 3 || isLoaderCategory(cat) {
@@ -185,7 +219,7 @@ func (a *App) addonCard(c *ui.Context, it addonItem, onToggle func(), actions fu
 					quietTag(c, a.L("addon_filter.disabled"), muted)
 				}
 				if hasSourceLogo(it.source) {
-					ui.Row(c).Label(sourceName(it.source)).Shrink(0).Height(18 * s).PaddingX(4 * s).Radius(radiusChip * s).Background(ui.RGBA(120, 130, 160, .10)).Center().Children(func() {
+					ui.Row(c).Label(sourceName(it.source)).Shrink(0).Height(18 * s).PaddingX(4 * s).Radius(radiusPill).Background(ui.RGBA(120, 130, 160, .10)).Center().Children(func() {
 						renderSourceLogo(c, it.source, 11*s)
 					})
 				}

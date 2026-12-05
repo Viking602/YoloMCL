@@ -61,13 +61,14 @@ func (a *App) launchAgainDialog(c *ui.Context) {
 		for _, acc := range a.snapshot.Accounts {
 			ac := acc
 			sel := g.account == ac.ID
-			row := ui.ButtonBase(c.Key("again-"+ac.ID)).Label(ac.Name).FillWidth().Height(48*s).PaddingX(12*s).Gap(12*s).Radius(radiusControl*s).AlignItems(ui.Center).Border(1, line)
-			bg := ui.RGBA(255, 255, 255, .7)
+			p := activePalette
+			row := ui.ButtonBase(c.Key("again-"+ac.ID)).Label(ac.Name).FillWidth().Height(48*s).PaddingX(12*s).Gap(12*s).Radius(radiusControl).AlignItems(ui.Center).Border(1, settingsGlassCardBorder(p)).Cursor(ui.CursorPointer)
+			bg := settingsGlassControlBg(p, false)
 			if sel {
-				bg = accentSoft
-				row.Border(1, accent.Alpha(.45))
+				bg = p.AccentSurface
+				row.Border(1, p.AccentBorder)
 			} else if row.Hovered() {
-				bg = panel
+				bg = settingsGlassControlBg(p, true)
 			}
 			row.Background(bg)
 			if row.Children(func() {
@@ -77,7 +78,7 @@ func (a *App) launchAgainDialog(c *ui.Context) {
 					}
 				})
 				a.headAvatar(c, &ac, 26*s, func() {
-					ui.Box(c).Size(26*s, 26*s).Radius(radiusChip*s).Background(panel).Border(1, line).Center().Shrink(0).Children(func() {
+					ui.Box(c).Size(26*s, 26*s).Radius(radiusBadge).Background(panel).Border(1, line).Center().Shrink(0).Children(func() {
 						ui.Icon(c, icons["account"]).Size(13*s, 13*s).TextColor(accent)
 					})
 				})

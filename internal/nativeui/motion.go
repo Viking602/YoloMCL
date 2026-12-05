@@ -4,34 +4,34 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/lobehub/lobe-mygo/pkg/motion"
 )
 
-// Shared timing for UI transitions. Seed-map tiles use capped paint-only fades
-// and the map camera integrates pointer velocity separately. Both honour the
-// desktop's reduce-motion preference, as do AnimateTo / Transition below.
+// Shared timing for UI transitions synced with Akivili desktop continuity
+// (175–280ms SoftEase; strictly 0 FPS at rest).
 const (
-	motionDurEnter = 220 * time.Millisecond // things appearing / moving in
-	motionDurExit  = 150 * time.Millisecond // things leaving: quicker
-	motionDurFast  = 140 * time.Millisecond // hover / press colours
+	motionDurEnter = 220 * time.Millisecond // panels, pages, drawers opening
+	motionDurExit  = 175 * time.Millisecond // things leaving: crisp exit
+	motionDurFast  = 120 * time.Millisecond // hover / press colors
 	motionDurMove  = 240 * time.Millisecond // thumbs, sliders, selection
 	motionSlide    = 14                     // DIPs a page / form slides
 )
 
 // easeOutCubic decelerates into place (enter); easeInCubic accelerates
-// away (exit); easeStandard is a gentle ease-out for moving indicators.
+// away (exit); easeStandard uses Akivili's calm SoftEase desktop curve.
 func easeOutCubic(t float32) float32 { u := 1 - t; return 1 - u*u*u }
 func easeInCubic(t float32) float32  { return t * t * t }
 
-var easeStandard = ui.CubicBezier(.2, 0, 0, 1)
+var easeStandard = motion.SoftEase
 
 var (
-	motionEnter       = ui.Animation{Duration: motionDurEnter, Ease: easeOutCubic}
+	motionEnter       = ui.Animation{Duration: motionDurEnter, Ease: motion.SoftEase}
 	motionExit        = ui.Animation{Duration: motionDurExit, Ease: easeInCubic}
 	motionFast        = ui.Animation{Duration: motionDurFast, Ease: easeOutCubic}
-	motionMove        = ui.Animation{Duration: motionDurMove, Ease: easeStandard}
+	motionMove        = ui.Animation{Duration: motionDurMove, Ease: motion.SoftEase}
 	motionPack        = ui.Animation{Duration: 260 * time.Millisecond, Ease: ui.CubicBezier(.22, 1, .36, 1)}
-	motionDialogEnter = ui.Animation{Duration: 190 * time.Millisecond, Ease: easeOutCubic}
-	motionDialogExit  = ui.Animation{Duration: 130 * time.Millisecond, Ease: easeOutCubic}
+	motionDialogEnter = ui.Animation{Duration: 220 * time.Millisecond, Ease: motion.SoftEase}
+	motionDialogExit  = ui.Animation{Duration: 175 * time.Millisecond, Ease: easeOutCubic}
 )
 
 // The hero always shows the current selection. Keeping outgoing titles around
@@ -60,15 +60,21 @@ func navIndex(page string) int {
 	return 0
 }
 
-// slideTransition crossfades an element with a short slide along dir
-// (±1 on the x axis, or y when vertical) — entering from +dir, leaving
-// toward −dir, at a smaller distance so the exit does not distract.
-func slideTransition(s float32, dir float32, vertical bool) ui.ElementTransition {
-	in, out := &ui.Motion{Opacity: 0}, &ui.Motion{Opacity: 0}
-	if vertical {
-		in.Y, out.Y = dir*motionSlide*s, -dir*motionSlide*.5*s
-	} else {
-		in.X, out.X = dir*motionSlide*s, -dir*motionSlide*.5*s
+// Slide the live destination over the outgoing page, which fades in place.
+// Its glass, text and clips keep the same origin throughout the crossfade.
+func navPageTransition(s, dir float32) ui.ElementTransition {
+	return ui.ElementTransition{Animation: &motionEnter, Colors: true,
+		Enter: &ui.Motion{X: dir * motionSlide * s, Opacity: 0},
+		Exit:  &ui.Motion{Opacity: 0},
 	}
-	return ui.ElementTransition{Animation: &motionEnter, Position: false, Colors: true, Enter: in, Exit: out}
+}
+
+// surfaceEntrance moves only the live destination. Keeping it opaque avoids an
+// extra full-page blending layer and leaves live glass sampling its backdrop.
+// Reduced motion replaces travel with a short, stationary fade.
+func (a *App) surfaceEntrance(c *ui.Context, x, y float32) ui.ElementTransition {
+	if a.reduceMotion(c) {
+		return ui.ElementTransition{Animation: &motionFast, Colors: true, Enter: &ui.Motion{Opacity: .82}}
+	}
+	return ui.ElementTransition{Animation: &motionEnter, Colors: true, Enter: &ui.Motion{X: x, Y: y, Opacity: 1}}
 }

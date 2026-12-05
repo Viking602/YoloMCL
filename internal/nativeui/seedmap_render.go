@@ -238,7 +238,7 @@ func seedMapPaintTiles(p *ui.Painter, r ui.Rect, tiles []seedMapDrawTile, lessMo
 
 func seedMapLoading(c *ui.Context, s float32, label string, extra func()) {
 	lessMotion := c.Preferences().ReduceMotion
-	ui.Row(c.Key("seedmap-wait")).Absolute().Left(12*s).Top(12*s).Padding(8*s, 12*s).Gap(8 * s).AlignItems(ui.Center).Background(panel.Alpha(.94)).Radius(radiusChip * s).Children(func() {
+	ui.Row(c.Key("seedmap-wait")).Absolute().Left(12*s).Top(12*s).Padding(8*s, 12*s).Gap(8 * s).AlignItems(ui.Center).Background(panel.Alpha(.94)).Radius(radiusBadge).Children(func() {
 		ui.Box(c).Size(29*s, 12*s).Draw(func(p *ui.Painter, r ui.Rect) {
 			phase := int(p.Now().UnixMilli()/160) % 3
 			for i := range 3 {

@@ -4,11 +4,65 @@ import (
 	"math"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Viking602/YoloMCL/internal/i18n"
 )
+
+type textMeasureKey struct {
+	font, features, text string
+	sizeBits             uint32
+	weight               int
+}
+
+type textMeasureVal struct{ w, h float32 }
+
+type midEllipsisKey struct {
+	font, text       string
+	maxWBits, szBits uint32
+	weight           int
+}
+
+var (
+	textMeasureMu    sync.RWMutex
+	textMeasureCache = make(map[textMeasureKey]textMeasureVal, 512)
+	midEllipsisMu    sync.RWMutex
+	midEllipsisCache = make(map[midEllipsisKey]string, 256)
+)
+
+// measureTextCached memoizes unbounded single-line text shaping results so
+// hover, scroll, and button-sizing frames skip redundant HarfBuzz shaping.
+func measureTextCached(c *ui.Context, sp ui.Span) (float32, float32) {
+	font := sp.Font
+	if font == "" {
+		if t := c.Theme(); t != nil {
+			font = t.Font
+		}
+	}
+	key := textMeasureKey{
+		font:     font,
+		features: sp.Features,
+		text:     sp.Text,
+		sizeBits: math.Float32bits(sp.Size),
+		weight:   sp.Weight,
+	}
+	textMeasureMu.RLock()
+	val, ok := textMeasureCache[key]
+	textMeasureMu.RUnlock()
+	if ok {
+		return val.w, val.h
+	}
+	w, h := c.MeasureText(0, sp)
+	textMeasureMu.Lock()
+	if len(textMeasureCache) >= 4096 {
+		clear(textMeasureCache)
+	}
+	textMeasureCache[key] = textMeasureVal{w: w, h: h}
+	textMeasureMu.Unlock()
+	return w, h
+}
 
 // uiSansFamily is the platform's proportional UI face, for dialogs and
 // numbers where the bundled monospace reads as code.
@@ -152,22 +206,19 @@ func tooltip(c *ui.Context, anchor ui.Element, text string) ui.Element {
 func tooltipContent(c *ui.Context, anchor, tip ui.Element, text string) {
 	tip.Label("文本提示")
 	t := c.Theme()
+	p := activePalette
 	windowW, _ := c.Size()
 	s := uiScale(c)
 	padX, padY := space3*s, space2*s
 	size := t.FontSize - 1
-	textW, _ := c.MeasureText(0, ui.Span{Text: text, Font: t.Font, Size: size, Weight: 400})
-	contentW := min(float32(math.Ceil(float64(textW)))+1, max(1, min(1280.0/3*s, windowW-8)-2*padX))
-	fill, foreground := t.Inverse, t.InverseText
-	if fill == ui.Transparent {
-		fill = t.Text
-	}
-	if foreground == ui.Transparent {
-		foreground = t.Background
-	}
-	tip.Width(contentW+2*padX).Padding(padY, padX).Radius(radiusChip*s).
+	textW, _ := measureTextCached(c, ui.Span{Text: text, Font: t.Font, Size: size, Weight: 400})
+	borderW := float32(1)
+	contentW := min(float32(math.Ceil(float64(textW)))+1, max(1, min(1280.0/3*s, windowW-8)-2*padX-2*borderW))
+	fill, foreground := ui.Hex("#FFFFFF"), p.Text
+	tip.Width(contentW+2*padX+2*borderW).Padding(padY, padX).Radius(radiusControl).
 		Font(t.Font).FontSize(size).FontWeight(400).Background(fill).TextColor(foreground).
-		Shadow(0, 2, 8, 0, ui.RGBA(0, 0, 0, .2)).
+		Border(borderW, p.BorderStrong).
+		Shadow(0, 6*s, 18*s, -2*s, ui.RGBA(15, 23, 42, 0.10)).
 		AttachTo(anchor, ui.AnchorTop, ui.AnchorBottom).Margin(0, 0, space2*s, 0)
 	tip.Children(func() {
 		label := ui.Text(c, text).FillWidth().MinWidth(0)
@@ -203,27 +254,53 @@ func pathLabel(c *ui.Context, path string, size float32) ui.Element {
 // midEllipsis shortens text to fit maxW by cutting its middle, keeping the
 // start and the end ("一个非常…目录名称", "C:\Users\…\.minecraft").
 func midEllipsis(c *ui.Context, text string, maxW, size float32, weight int) string {
+	font := ""
+	if theme != nil {
+		font = theme.Font
+	}
+	key := midEllipsisKey{
+		font:     font,
+		text:     text,
+		maxWBits: math.Float32bits(maxW),
+		szBits:   math.Float32bits(size),
+		weight:   weight,
+	}
+	midEllipsisMu.RLock()
+	cached, ok := midEllipsisCache[key]
+	midEllipsisMu.RUnlock()
+	if ok {
+		return cached
+	}
 	measure := func(t string) float32 {
-		w, _ := c.MeasureText(0, ui.Span{Text: t, Font: theme.Font, Size: size, Weight: weight})
+		w, _ := measureTextCached(c, ui.Span{Text: t, Font: font, Size: size, Weight: weight})
 		return w
 	}
+	var res string
 	if measure(text) <= maxW {
-		return text
-	}
-	r := []rune(text)
-	lo, hi := 0, len(r)
-	for lo < hi { // largest keep count that fits
-		mid := (lo + hi + 1) / 2
-		head := (mid + 1) / 2
-		cand := string(r[:head]) + "…" + string(r[len(r)-(mid-head):])
-		if measure(cand) <= maxW {
-			lo = mid
-		} else {
-			hi = mid - 1
+		res = text
+	} else {
+		r := []rune(text)
+		lo, hi := 0, len(r)
+		for lo < hi { // largest keep count that fits
+			mid := (lo + hi + 1) / 2
+			head := (mid + 1) / 2
+			cand := string(r[:head]) + "…" + string(r[len(r)-(mid-head):])
+			if measure(cand) <= maxW {
+				lo = mid
+			} else {
+				hi = mid - 1
+			}
 		}
+		head := (lo + 1) / 2
+		res = string(r[:head]) + "…" + string(r[len(r)-(lo-head):])
 	}
-	head := (lo + 1) / 2
-	return string(r[:head]) + "…" + string(r[len(r)-(lo-head):])
+	midEllipsisMu.Lock()
+	if len(midEllipsisCache) >= 1024 {
+		clear(midEllipsisCache)
+	}
+	midEllipsisCache[key] = res
+	midEllipsisMu.Unlock()
+	return res
 }
 
 // uiMonoFamily is the bundled JetBrains Mono, the primary face for Latin

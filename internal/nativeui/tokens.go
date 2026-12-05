@@ -1,10 +1,9 @@
 package nativeui
 
-import "github.com/egoist/mygo/ui"
-
-// Design tokens shared by every screen. Values are DIPs on the 1536×1024
-// reference canvas and are multiplied by uiScale at the call site, so one
-// scale keeps spacing, radii and type in proportion at every window size.
+// Design tokens shared by every screen. Spacing and type scale from the
+// 1536×1024 reference canvas via uiScale, while corner radii follow Akivili's
+// fixed 4-tier DIP ladder (14 / 12 / 8 / 6, floor 4) so shells, cards,
+// buttons, inputs, and badges stay visually uniform at every window size.
 // uiDensity scales the reference canvas; 1.0 keeps full breathing room.
 const uiDensity float32 = 1.0
 
@@ -18,17 +17,30 @@ const (
 	space6 float32 = 24
 	space8 float32 = 32
 
-	// Corner radii aligned with Lobe UI's crisp architectural geometry.
+	// 4-tier concentric corner radii + full-pill buttons (unscaled DIPs):
+	//   L0 Shell Islands / Topbar / Modals: 14px (inner clip 13px)
+	//   L1 Cards / Popovers / Drawers:      12px
+	//   L2 Form Controls / Inputs / Rows:    8px
+	//   L3 Compact Icon Tiles:               6px
+	//   Floor (checkboxes, tiny swatches):   4px
+	//   Full Pill (ALL buttons, icon buttons, segmented tracks/pills, chips, badges): 999px (H/2)
 	// Nest with nestedRadius(outer, pad) floored at radiusMin.
-	radiusMin     float32 = 4  // floor; never go below
-	radiusChip    float32 = 6  // chips, tags, small nested (Lobe BorderRadiusSM)
-	radiusControl float32 = 8  // buttons, inputs (Lobe BorderRadius)
-	radiusRow     float32 = 8  // list / selectable rows (same level as controls)
-	radiusPanel   float32 = 12 // raised inner panels / popovers (Lobe BorderRadiusLG)
-	radiusCard    float32 = 12 // cards (same level as panel)
-	radiusChrome  float32 = 16 // inset content panels / workspaces
-	radiusDialog  float32 = 16 // modal dialogs & drawers
-	previewPad    float32 = 8  // preview frame: radiusChrome - previewPad = radiusControl
+	radiusMin        float32 = 4   // floor: checkboxes, tiny swatches (<= 20px)
+	radiusBadge      float32 = 6   // L3: compact icon tiles (20–28px)
+	radiusChip       float32 = 6   // L3 alias: compact nested frames
+	radiusControl    float32 = 8   // L2: text inputs, select boxes, list rows, tooltips, preview tiles
+	radiusRow        float32 = 8   // L2 alias: list / selectable rows
+	radiusTrack      float32 = 10  // L2 track token
+	radiusPanel      float32 = 12  // L1: popovers, dropdown menus, raised inner panels
+	radiusCard       float32 = 12  // L1: cards, section groups, hero/discover/addon cards
+	radiusShellInner float32 = 13  // L0 inner clip inside 1px shell island border
+	radiusShell      float32 = 14  // L0: floating islands & top command bar
+	radiusChrome     float32 = 14  // L0 alias: inset content panels / workspaces
+	radiusDialog     float32 = 14  // L0 alias: modal dialogs & drawers
+	shellBorderInset float32 = 1   // 1px crystalline shell rim
+	previewPad       float32 = 8   // preview frame: radiusShell - 8 = radiusBadge (6)
+	radiusPill       float32 = 999 // full-round pill / circle; renderer clamps to H/2
+	radiusButton     float32 = radiusPill
 
 	// Type scale: crisp desktop hierarchy that leaves room around controls.
 	typeHero     float32 = 26
@@ -45,21 +57,29 @@ const (
 	typeCaption2 float32 = 11
 
 	// Page chrome: generous outer gutter and vertical rhythm.
-	pageGutter    float32 = 32    // horizontal page padding
-	pageTop       float32 = 28    // bar → page title
-	pageHeaderGap float32 = 24    // page header → first content & between sections
-	barHeight     float32 = 48    // title bar + navigation
-	radiusPill    float32 = 10000 // fully round sentinel; renderer clamps to half the short edge
+	pageGutter    float32 = 32 // horizontal page padding
+	pageTop       float32 = 28 // bar → page title
+	pageHeaderGap float32 = 24 // page header → first content & between sections
+	barHeight     float32 = 40 // floating top command bar capsule
 )
 
 // nestedRadius returns outer−padding for concentric corners (R−p),
-// floored at radiusMin and snapped down onto the 4-DIP grid.
+// snapped onto the unified corner-radius ladder (4 / 6 / 8 / 12 / 13)
+// and floored at radiusMin.
 func nestedRadius(outer, pad float32) float32 {
 	r := outer - pad
-	if r < radiusMin {
+	switch {
+	case r <= 5:
 		return radiusMin
+	case r <= 7:
+		return radiusBadge
+	case r <= 10:
+		return radiusControl
+	case r <= 12:
+		return radiusCard
+	default:
+		return radiusShellInner
 	}
-	return float32(int(r/4)) * 4
 }
 
 // MyGo 0.7.4 enables native continuous corners on macOS. Its Windows D3D11
@@ -68,27 +88,22 @@ func nestedRadius(outer, pad float32) float32 {
 // unsupported negative radii to those shaders; it is not a safe enhancement.
 // Keep fills, borders, shadows and clips on the same native geometry path.
 
-// iconRadius gives square artwork and icon tiles one shared set of radii,
-// instead of a different percentage for each screen. Size is already scaled.
+// iconRadius snaps square artwork and icon tiles onto the shared 4-tier DIP
+// corner-radius ladder (4 / 6 / 8 / 12), matching buttons and cards.
 func iconRadius(size, s float32) float32 {
-	r := float32(24)
-	switch {
-	case size <= 24*s:
-		r = 4
-	case size <= 36*s:
-		r = 8
-	case size <= 56*s:
-		r = 12
-	case size <= 80*s:
-		r = 16
-	case size <= 112*s:
-		r = 20
+	if s > 0 {
+		size /= s
 	}
-	return r * s
-}
-
-func elevate2(e ui.Element, s float32) ui.Element {
-	return e.Shadow(0, 4*s, 10*s, -3*s, ui.RGBA(0, 0, 0, .09))
+	switch {
+	case size <= 20:
+		return radiusMin
+	case size <= 28:
+		return radiusBadge
+	case size <= 52:
+		return radiusControl
+	default:
+		return radiusCard
+	}
 }
 
 // Button size tokens (unscaled px; multiply by uiScale). Heights sit on the
@@ -98,7 +113,7 @@ func elevate2(e ui.Element, s float32) ui.Element {
 //	medium 32: primary actions in cards and dialogs, text fields beside them
 //	large  36: the hero launch row only
 //
-// Every size keeps radiusControl (12); nested content follows nestedRadius.
+// Every button size keeps the unified full-pill radiusButton (radiusPill = H/2).
 const (
 	btnSm  float32 = 28
 	btnMd  float32 = 32

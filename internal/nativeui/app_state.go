@@ -15,6 +15,7 @@ import (
 // App owns the native window state and marshals background results onto the
 // UI thread. Use New to initialize services, queues and cancellation.
 type App struct {
+	scrollTracks    scrollRegistry
 	frameSerial     atomic.Uint64 // main-thread frames observed by idle maintenance
 	uiUpdatePending atomic.Bool   // at most one main-thread callback for queued results
 	cacheRelease    atomic.Uint64 // detached caches awaiting idle reclamation
@@ -147,6 +148,7 @@ type App struct {
 	instStatusErr                 string
 	overviewDisplay               overviewPresentation
 	overviewHolding               bool
+	overviewViewportSize          overviewViewportCache
 	overviewImageSlots            chan struct{}
 	recentPing                    recentServerPing
 	wv                            worldView
@@ -194,6 +196,7 @@ type App struct {
 
 	// Game installation and modpack updates.
 	minecraftVersions         []launcher.MinecraftVersion
+	installManifestCache      installManifestView
 	versionKind, versionQuery string
 	manifestLoading           bool
 	manifestError             string
@@ -250,6 +253,38 @@ type App struct {
 	launcherUpdateOnce   sync.Once
 	launcherUpdate       launcherUpdateState
 	checkLauncherRelease func(context.Context) (launcherUpdateResult, error)
+
+	// Akivili / Kephal Atelier design language runtime state.
+	framePalette                 palette
+	lastThemeKey                 string
+	themeSnapFrames              int
+	systemDark                   bool
+	systemDarkKnown              bool
+	themeWave                    themeWaveState
+	backdropCur                  cachedBackdropCanvas
+	backdropOld                  cachedBackdropCanvas
+	winMaximized                 bool
+	winFullScreen                bool
+	windowFocused                bool
+	windowStateInit              bool
+	glassSliderVal               float64
+	glassSliderDragging          bool
+	wallpaperBlurVal             float64
+	wallpaperBlurDragging        bool
+	wallpaperTextClarityVal      float64
+	wallpaperTextClarityDragging bool
+	uiFontPopOpen                bool
+	uiFontQuery                  string
+	uiFontList                   ui.ListState
+	codeFontPopOpen              bool
+	codeFontQuery                string
+	codeFontList                 ui.ListState
+
+	// Per-frame fast caches eliminating repeated shaping, filtering, and theme allocations.
+	themeCache        cachedFrameTheme
+	projectVerCache   cachedProjectVersions
+	installedModCache cachedInstalledMods
+	modFilterCache    cachedModFilter
 
 	// Bounded local/remote artwork cache; imageMu also protects worker requests.
 	imageMu            sync.Mutex

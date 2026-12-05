@@ -44,7 +44,7 @@ func (a *App) instanceTabBody(c *ui.Context) ui.Element {
 		}
 		m.waiting = false
 	}
-	if c.Preferences().ReduceMotion {
+	if a.reduceMotion(c) {
 		body.Jump("reveal", 1)
 	}
 	m.progress = body.AnimateTo("reveal", 1, motionEnter)

@@ -7,6 +7,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/lobehub/lobe-mygo/pkg/lucide"
+
+	"github.com/Viking602/YoloMCL/internal/nativeui/kubai"
 )
 
 //go:embed assets/*
@@ -35,7 +37,12 @@ var brandLogos = map[int]*ui.Bitmap{}
 // launcher's configuration. New joins loadOnce and reports any error before
 // the first view can use the fonts, images or theme. No window is touched.
 func PreloadAssets() {
-	preloadOnce.Do(func() { go func() { _ = loadAssets() }() })
+	preloadOnce.Do(func() {
+		go func() {
+			ensureSmoothSurfaceShader()
+			_ = loadAssets()
+		}()
+	})
 }
 
 // BrandIconPNG is the 256 px app icon for the window and taskbar.
@@ -69,44 +76,51 @@ func loadAssets() error {
 			return
 		}
 		theme = newTheme()
-		// Crisp Lucide vector icons from lobe-mygo for unified desktop UI chrome.
+		// Unified Kubai Line 24×24 vector icons synced with Akivili / Kephal
+		// (retaining Lucide line icons for Minecraft-specific metaphors).
 		for name, svg := range map[string]*ui.SVG{
 			"home":          lucide.House(),
-			"mods":          lucide.LayoutGrid(),
-			"search":        lucide.Search(),
+			"mods":          kubai.Blocks(),
+			"search":        kubai.Search(),
 			"skin":          lucide.Shirt(),
-			"tasks":         lucide.Download(),
-			"settings":      lucide.Settings(),
-			"folder":        lucide.Folder(),
-			"folder-add":    lucide.FolderPlus(),
+			"tasks":         kubai.Download(),
+			"settings":      kubai.Settings(),
+			"folder":        kubai.Folder(),
+			"folder-add":    kubai.FolderPlus(),
 			"account":       lucide.User(),
-			"plus":          lucide.Plus(),
-			"play":          lucide.Play(),
-			"pause":         lucide.Pause(),
-			"clock":         lucide.Clock(),
-			"check":         lucide.Check(),
-			"arrow":         lucide.ArrowRight(),
-			"cross":         lucide.X(),
-			"chevron":       lucide.ChevronRight(),
-			"chevron-left":  lucide.ChevronLeft(),
-			"chevron-right": lucide.ChevronRight(),
-			"chevron-down":  lucide.ChevronDown(),
+			"plus":          kubai.Plus(),
+			"play":          kubai.Play(),
+			"pause":         kubai.CirclePause(),
+			"clock":         kubai.Clock(),
+			"check":         kubai.Check(),
+			"arrow":         kubai.ArrowRight(),
+			"cross":         kubai.X(),
+			"chevron":       kubai.ChevronRight(),
+			"chevron-left":  kubai.ChevronLeft(),
+			"chevron-right": kubai.ChevronRight(),
+			"chevron-down":  kubai.ChevronDown(),
 			"minus":         lucide.Minus(),
-			"expand":        lucide.Maximize2(),
-			"restore":       lucide.Minimize2(),
-			"trash":         lucide.Trash2(),
-			"list":          lucide.List(),
-			"cube":          lucide.Box(),
-			"layers":        lucide.Layers(),
-			"info":          lucide.Info(),
+			"expand":        kubai.Maximize2(),
+			"restore":       kubai.Minimize2(),
+			"trash":         kubai.Trash2(),
+			"list":          kubai.AlignLeft(),
+			"cube":          kubai.Box(),
+			"layers":        kubai.Layers(),
+			"info":          kubai.Info(),
 			"gamepad":       lucide.Gamepad2(),
-			"external":      lucide.ExternalLink(),
-			"globe":         lucide.Globe(),
-			"download":      lucide.Download(),
-			"doc":           lucide.FileText(),
-			"sun":           lucide.Sun(),
-			"terminal":      lucide.Terminal(),
-			"refresh":       lucide.RefreshCw(),
+			"external":      kubai.ExternalLink(),
+			"globe":         kubai.Globe(),
+			"download":      kubai.Download(),
+			"doc":           kubai.FileText(),
+			"sun":           kubai.Sun(),
+			"moon":          kubai.Moon(),
+			"palette":       kubai.Palette(),
+			"contrast":      kubai.Contrast(),
+			"image":         kubai.Image(),
+			"upload":        kubai.Upload(),
+			"rotate-ccw":    kubai.RotateCcw(),
+			"terminal":      kubai.Terminal(),
+			"refresh":       kubai.RefreshCw(),
 		} {
 			icons[name] = svg
 		}

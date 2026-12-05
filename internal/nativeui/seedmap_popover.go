@@ -7,7 +7,7 @@ func (a *App) seedMapPopover(c *ui.Context, v *seedMapView, key, name string, x,
 	y = max(8*s, min(mapH-8*s, y))
 	anchor := ui.Box(c.Key(key+"-anchor")).Absolute().Left(x).Top(y).Size(1, 1).PassThrough()
 	ui.PopoverBase(c.Key(key), anchor, &v.pointOpen, func(p ui.Element) {
-		popover(p.Label(name).Lang(a.lang()).AttachTo(anchor, ui.AnchorTopStart, ui.AnchorBottomStart).Margin(0, 0, 8*s, 16*s).Width(width).Padding(12*s), radiusCard*s, s)
+		popover(p.Label(name).Lang(a.lang()).AttachTo(anchor, ui.AnchorTopStart, ui.AnchorBottomStart).Margin(0, 0, 8*s, 16*s).Width(width).Padding(12*s), radiusPanel, s)
 		ui.Column(c).FillWidth().Gap(8 * s).Children(children)
 	})
 }

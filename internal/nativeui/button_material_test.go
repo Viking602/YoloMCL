@@ -49,20 +49,11 @@ func TestButtonMaterialInteraction(t *testing.T) {
 				middle := addonFilterBounds(t, tt, name)
 				tt.Advance(150 * time.Millisecond)
 				pressed := addonFilterBounds(t, tt, name)
-				u := scale // material lengths scale with the UI, not the height
-				if math.Abs(float64(pressed.W-rest.W)) > .01 || math.Abs(float64(pressed.H-rest.H)) > .01 || math.Abs(float64(pressed.Y-rest.Y-u)) > .02 || middle.Y < rest.Y || middle.Y > pressed.Y {
-					t.Fatalf("press must animate visually without resizing: rest=%+v middle=%+v pressed=%+v", rest, middle, pressed)
+				if math.Abs(float64(pressed.W-rest.W)) > .01 || math.Abs(float64(pressed.H-rest.H)) > .01 || math.Abs(float64(pressed.Y-rest.Y)) > .02 || math.Abs(float64(middle.Y-rest.Y)) > .02 {
+					t.Fatalf("flat button press must not resize or shift vertically: rest=%+v middle=%+v pressed=%+v", rest, middle, pressed)
 				}
 				if got := addonFilterBounds(t, tt, "Disabled"); got != neighbour {
 					t.Fatalf("pressed button moved its neighbour: %+v -> %+v", neighbour, got)
-				}
-				if variant < int(buttonGhost) {
-					img := tt.Image()
-					top := img.RGBAAt(int(pressed.X+pressed.W/2), int(pressed.Y+6*u))
-					bottom := img.RGBAAt(int(pressed.X+pressed.W/2), int(pressed.Y+pressed.H-6*u))
-					if int(top.R)+int(top.G)+int(top.B) >= int(bottom.R)+int(bottom.G)+int(bottom.B) {
-						t.Fatalf("pressed face must be darker at the top: %v / %v", top, bottom)
-					}
 				}
 				snapshotUI(t, tt, fmt.Sprintf("button-%s-%.0f-pressed", name, height))
 				tt.Release(x, y)
@@ -97,12 +88,10 @@ func TestButtonMaterialInteraction(t *testing.T) {
 				tt.Move(x, y)
 				tt.Press(x, y)
 				first := addonFilterBounds(t, tt, name)
-				if math.Abs(float64(first.Y-rest.Y-u)) > .02 {
-					t.Fatal("reduced motion did not immediately apply press offset")
+				if math.Abs(float64(first.Y-rest.Y)) > .02 {
+					t.Fatal("reduced motion shifted flat button unexpectedly")
 				}
 				tt.Advance(200 * time.Millisecond)
-				// MyGo retains colour transitions in reduced-motion mode;
-				// geometry snaps immediately, and every transition must settle.
 				if tt.FramePending() || first != addonFilterBounds(t, tt, name) {
 					t.Fatal("reduced motion still moves button or schedules idle frames")
 				}

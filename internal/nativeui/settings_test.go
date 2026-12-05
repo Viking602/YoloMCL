@@ -15,9 +15,6 @@ import (
 
 func settingsTester(t *testing.T) (*App, *ui.Tester) {
 	t.Helper()
-	// Each fixture represents a new window, not the previous test's saved
-	// settings scroll position. A taller About footer makes that distinction visible.
-	delete(scrollTracks, "settings-scroll")
 	s, e := launcher.New(t.TempDir())
 	if e != nil {
 		t.Fatal(e)
@@ -151,7 +148,7 @@ func TestSettingsHeaderStaysAboveScroll(t *testing.T) {
 				if got, _ := tt.Find("设置固定标题栏"); got != header {
 					t.Fatalf("toolbar moved while scrolling: before=%+v after=%+v", header, got)
 				}
-				if track := scrollTracks["settings-scroll"]; track == nil || track.st.Y <= 0 {
+				if track := a.scrollTracks["settings-scroll"]; track == nil || track.st.Y <= 0 {
 					t.Fatal("settings body no longer scrolls below toolbar")
 				}
 				snapshotUI(t, tt, fmt.Sprintf("settings-header-scrolled-%s-%d", lang, size[0]))

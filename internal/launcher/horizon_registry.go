@@ -20,11 +20,16 @@ import (
 )
 
 const (
-	horizonModIndexURL      = "https://horizon-rust.github.io/horizon-mods/index.json"
-	horizonModIndexCacheTTL = 5 * time.Minute
-	horizonModIndexMaxBytes = 16 << 20
-	horizonModFileMaxBytes  = 64 << 20
-	horizonModSiteBaseURL   = "https://playhorizon.dev/mods/"
+	horizonModIndexURL           = "https://dl.playhorizon.dev/mods/pages/index.json"
+	horizonModIndexGitHubURL     = "https://horizon-rust.github.io/horizon-mods/index.json"
+	horizonModGitHubPagesBase    = "https://horizon-rust.github.io/horizon-mods/"
+	horizonModMirrorPagesBase    = "https://dl.playhorizon.dev/mods/pages/"
+	horizonModGitHubReleasesBase = "https://github.com/horizon-rust/horizon-mods/releases/download/"
+	horizonModMirrorReleasesBase = "https://dl.playhorizon.dev/mods/releases/"
+	horizonModIndexCacheTTL      = 5 * time.Minute
+	horizonModIndexMaxBytes      = 16 << 20
+	horizonModFileMaxBytes       = 64 << 20
+	horizonModSiteBaseURL        = "https://playhorizon.dev/mods/"
 )
 
 type horizonModIndex struct {
@@ -86,24 +91,39 @@ type horizonModIndexCache struct {
 	index *horizonModIndex
 }
 
-func (s *Service) horizonModIndexEndpoint() string {
-	if s.horizonTest != nil && s.horizonTest.modIndexURL != "" {
-		return s.horizonTest.modIndexURL
+func (s *Service) horizonModIndexEndpoints() (primary, fallback, mirrorBase string) {
+	if cfg := s.horizonTest; cfg != nil && cfg.modIndexURL != "" {
+		return cfg.modIndexURL, cfg.modFallbackURL, cfg.modMirrorBase
 	}
-	return horizonModIndexURL
+	return horizonModIndexURL, horizonModIndexGitHubURL, horizonMirrorBaseURL
 }
 
-func (s *Service) horizonModIndex(ctx context.Context, force bool) (*horizonModIndex, error) {
-	if !force {
-		s.horizonMu.Lock()
-		if s.horizonModCache != nil && time.Since(s.horizonModCache.at) < horizonModIndexCacheTTL {
-			idx := s.horizonModCache.index
-			s.horizonMu.Unlock()
-			return idx, nil
-		}
-		s.horizonMu.Unlock()
+func rewriteHorizonMirrorIndex(idx *horizonModIndex, mirrorBase string) {
+	base := strings.TrimRight(strings.TrimSpace(mirrorBase), "/")
+	if base == "" {
+		return
 	}
-	endpoint := s.horizonModIndexEndpoint()
+	pagesPrefix := base + "/mods/pages/"
+	releasesPrefix := base + "/mods/releases/"
+	for i := range idx.Projects {
+		p := &idx.Projects[i]
+		if rest, ok := strings.CutPrefix(p.Icon, horizonModGitHubPagesBase); ok {
+			p.Icon = pagesPrefix + rest
+		}
+		for j := range p.Screenshots {
+			if rest, ok := strings.CutPrefix(p.Screenshots[j], horizonModGitHubPagesBase); ok {
+				p.Screenshots[j] = pagesPrefix + rest
+			}
+		}
+		for j := range p.Versions {
+			if rest, ok := strings.CutPrefix(p.Versions[j].File.URL, horizonModGitHubReleasesBase); ok {
+				p.Versions[j].File.URL = releasesPrefix + rest
+			}
+		}
+	}
+}
+
+func (s *Service) fetchHorizonModIndexFrom(ctx context.Context, endpoint string) (*horizonModIndex, error) {
 	req, err := http.NewRequestWithContext(ctx, "GET", endpoint, nil)
 	if err != nil {
 		return nil, err
@@ -138,10 +158,37 @@ func (s *Service) horizonModIndex(ctx context.Context, force bool) (*horizonModI
 			fmt.Sprintf("Unsupported Horizon mod index schema %d; please update the launcher", idx.Schema),
 		)
 	}
-	s.horizonMu.Lock()
-	s.horizonModCache = &horizonModIndexCache{at: time.Now(), index: &idx}
-	s.horizonMu.Unlock()
 	return &idx, nil
+}
+
+func (s *Service) horizonModIndex(ctx context.Context, force bool) (*horizonModIndex, error) {
+	if !force {
+		s.horizonMu.Lock()
+		if s.horizonModCache != nil && time.Since(s.horizonModCache.at) < horizonModIndexCacheTTL {
+			idx := s.horizonModCache.index
+			s.horizonMu.Unlock()
+			return idx, nil
+		}
+		s.horizonMu.Unlock()
+	}
+	primary, fallback, mirrorBase := s.horizonModIndexEndpoints()
+	idx, err := s.fetchHorizonModIndexFrom(ctx, primary)
+	usedPrimary := err == nil
+	if err != nil && fallback != "" && fallback != primary {
+		if fbIdx, fbErr := s.fetchHorizonModIndexFrom(ctx, fallback); fbErr == nil {
+			idx, err = fbIdx, nil
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	if usedPrimary && mirrorBase != "" {
+		rewriteHorizonMirrorIndex(idx, mirrorBase)
+	}
+	s.horizonMu.Lock()
+	s.horizonModCache = &horizonModIndexCache{at: time.Now(), index: idx}
+	s.horizonMu.Unlock()
+	return idx, nil
 }
 
 func (idx *horizonModIndex) revokedReason(projectID, sha256Hex string) (string, bool) {
@@ -560,7 +607,16 @@ func (s *Service) verifyHorizonAssetURL(sourceRepoURL, rawURL string) error {
 		}
 	}
 	u, err := url.Parse(rawURL)
-	if err != nil || u.Scheme != "https" || !strings.EqualFold(u.Host, "github.com") {
+	if err != nil || u.Scheme != "https" {
+		return horizonErr("拒绝不受信任的 Horizon 资源下载地址", "Refused untrusted Horizon asset download URL")
+	}
+	if strings.EqualFold(u.Host, "dl.playhorizon.dev") {
+		if strings.HasPrefix(u.Path, "/mods/releases/") || strings.HasPrefix(u.Path, "/objects/") {
+			return nil
+		}
+		return horizonErr("下载地址不属于 Horizon 官方镜像路径", "Download URL is not a Horizon official mirror path")
+	}
+	if !strings.EqualFold(u.Host, "github.com") {
 		return horizonErr("拒绝不受信任的 Horizon 资源下载地址", "Refused untrusted Horizon asset download URL")
 	}
 	if strings.HasPrefix(u.Path, "/horizon-rust/horizon-mods/releases/download/") {
@@ -575,7 +631,7 @@ func (s *Service) verifyHorizonAssetURL(sourceRepoURL, rawURL string) error {
 			}
 		}
 	}
-	return horizonErr("下载地址不属于 Horizon 官方仓库或项目源码 GitHub Releases", "Download URL is not a Horizon registry or project source GitHub Release")
+	return horizonErr("下载地址不属于 Horizon 官方镜像、官方仓库或项目源码 GitHub Releases", "Download URL is not a Horizon official mirror, registry, or project source GitHub Release")
 }
 
 // verifyMinisign verifies a minisign / rsign2 signature (both prehashed "ED"

@@ -36,7 +36,7 @@ func (a *App) loadFailed(c *ui.Context, key string, size int, busy bool) bool {
 			btn()
 		})
 	case failCard:
-		ui.Row(c.Key(key)).FillWidth().Height(52*s).Padding(0, 16*s).Gap(12 * s).Radius(radiusControl * s).Background(ui.RGBA(120, 130, 160, .08)).AlignItems(ui.Center).Children(func() {
+		ui.Row(c.Key(key)).FillWidth().Height(52*s).Padding(0, 16*s).Gap(12 * s).Radius(radiusControl).Background(ui.RGBA(120, 130, 160, .08)).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, icons["info"]).Size(14*s, 14*s).TextColor(muted).Shrink(0)
 			ui.Text(c, label).FontSize(typeFootnote * s).TextColor(inkSecondary).Grow(1).MinWidth(0)
 			btn()

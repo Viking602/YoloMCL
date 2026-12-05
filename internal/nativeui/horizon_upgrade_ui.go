@@ -153,11 +153,12 @@ func (a *App) upgradeHorizon(rootID, versionID, targetBuild string) {
 // Horizon instances, matching heroPackStatus's weight and spacing.
 func (a *App) heroHorizonStatus(c *ui.Context, r launcher.Instance, v launcher.VersionSummary) {
 	s := uiScale(c)
+	p := activePalette
 	a.autoCheckHorizon(r, v)
 	if a.horizonUpgradeJob(r.ID, v.ID) != nil || a.instancePending("upgradeHorizon") {
-		ui.Row(c.Key("hero-horizon-upgrading")).Height(24*s).PaddingX(8*s).Gap(5*s).Radius(radiusChip*s).Background(lobeLight.InfoBg).Border(1, lobeLight.InfoBorder).AlignItems(ui.Center).Shrink(0).Children(func() {
+		ui.Row(c.Key("hero-horizon-upgrading")).Height(24*s).PaddingX(8*s).Gap(5*s).Radius(radiusPill).Background(p.InfoSurface).Border(1, p.InfoBorder).AlignItems(ui.Center).Shrink(0).Children(func() {
 			statusSpinner(c, 11*s)
-			ui.Text(c, a.L("horizon.upgrading")).FontSize(typeFootnote * s).FontWeight(550).TextColor(lobeLight.InfoText).NoWrap()
+			ui.Text(c, a.L("horizon.upgrading")).FontSize(typeFootnote * s).FontWeight(550).TextColor(p.Info).NoWrap()
 		})
 		return
 	}
@@ -169,11 +170,11 @@ func (a *App) heroHorizonStatus(c *ui.Context, r launcher.Instance, v launcher.V
 	if info.Latest.BuildID != "" && info.Latest.BuildID != v.LoaderVersion {
 		text := a.L("horizon.update_to") + info.Latest.BuildID
 		b := tooltip(c, ui.ButtonBase(c.Key("hero-horizon-update")).Label(text), text+"\n"+a.L("horizon.review_and_update")).
-			Height(24*s).MinWidth(0).PaddingX(8*s).Gap(4*s).Radius(radiusChip*s).
-			Background(warning.Alpha(.14)).Border(1, warning.Alpha(.30)).AlignItems(ui.Center).Shrink(1)
+			Height(24*s).MinWidth(0).PaddingX(8*s).Gap(4*s).Radius(radiusButton).
+			Background(p.WarningSurface).Border(1, p.WarningBorder).AlignItems(ui.Center).Shrink(1).Cursor(ui.CursorPointer)
 		if b.Children(func() {
-			ui.Icon(c, icons["download"]).Size(12*s, 12*s).TextColor(ui.Hex("#b26a00")).Shrink(0)
-			ui.Text(c, text).FontSize(typeFootnote * s).FontWeight(650).TextColor(ui.Hex("#b26a00")).SingleLine().MinWidth(0).Shrink(1)
+			ui.Icon(c, icons["download"]).Size(12*s, 12*s).TextColor(p.Warning).Shrink(0)
+			ui.Text(c, text).FontSize(typeFootnote * s).FontWeight(650).TextColor(p.Warning).SingleLine().MinWidth(0).Shrink(1)
 		}).Clicked() && !a.instancePending("upgradeHorizon") {
 			a.upgradeHorizon(r.ID, v.ID, info.Latest.BuildID)
 		}

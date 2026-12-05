@@ -65,7 +65,7 @@ func (a *App) discoverVersionFilter(c *ui.Context) {
 		a.discoverMCText = selected
 	}
 	wasOpen := a.discoverMCOpen
-	row := ui.Row(c.Key("discover-mc-box")).FillWidth().Height(btnMd*s).Padding(0, space4*s).Font(uiSansFamily()).Radius(radiusControl * s).Clip().AlignItems(ui.Center).Gap(space2 * s)
+	row := ui.Row(c.Key("discover-mc-box")).FillWidth().Height(btnMd*s).Padding(0, space4*s).Font(uiSansFamily()).Radius(radiusControl).Clip().AlignItems(ui.Center).Gap(space2 * s)
 	var cb ui.ComboboxParts
 	chevronClicked := false
 	clearClicked := false
@@ -73,7 +73,7 @@ func (a *App) discoverVersionFilter(c *ui.Context) {
 		cb = ui.ComboboxBase(c.Key("discover-mc"), &a.discoverMCText)
 		cb.Input.Label(a.tr().DiscoverFilterMCAria).FontSize(typeBody * s).TextColor(ink).Grow(1).Shrink(1).Basis(0).MinWidth(0)
 		if a.filterMC != "" {
-			clr := tooltip(c, ui.ButtonBase(c.Key("discover-mc-clear")).Label(a.L("discover_versions.clear_version_filter")), allLabel).Size(18*s, 18*s).Radius(radiusPill).Center().Shrink(0)
+			clr := tooltip(c, ui.ButtonBase(c.Key("discover-mc-clear")).Label(a.L("discover_versions.clear_version_filter")), allLabel).Size(18*s, 18*s).Radius(radiusButton).Center().Shrink(0)
 			if clr.Hovered() {
 				clr.Background(ui.RGBA(120, 130, 160, .16))
 			}
@@ -117,7 +117,9 @@ func (a *App) discoverVersionFilter(c *ui.Context) {
 			shown = matchingVersionOptions(shown, a.discoverMCText)
 		}
 		selectPopupPanel(c, popupPanel, row)
-		popupPanel.TransformOrigin(.5, 0).Transition(ui.ElementTransition{Animation: &motionEnter, Colors: true, Enter: &ui.Motion{Opacity: 0, Y: -6 * s, Scale: .98}})
+		if !a.reduceMotion(c) {
+			popupPanel.Transition(ui.ElementTransition{Animation: &motionEnter, Colors: true, Enter: &ui.Motion{Opacity: 0, Y: -6 * s}})
+		}
 		selectOptionsScroll(c, "select-scroll-discover-mc", row, len(shown)).Children(func() {
 			ui.Column(c).FillWidth().Gap(4 * s).Children(func() {
 				for _, opt := range shown {

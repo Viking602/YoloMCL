@@ -57,8 +57,8 @@ func (a *App) modPage(c *ui.Context) {
 
 	// Instance & Version Selector Bar + Segmented Addon Kind Tabs (Mods / Resource Packs / Shaders)
 	if !a.embedMods {
-		glass(ui.Row(c).FillWidth().Wrap().Gap(16*s).Padding(12*s, 20*s), radiusCard*s, s).AlignItems(ui.Center).Children(func() {
-			ui.Row(c).Padding(4 * s).Gap(4 * s).Radius(radiusControl * s).Background(fieldColor).Children(func() {
+		glass(ui.Row(c).FillWidth().Wrap().Gap(16*s).Padding(12*s, 20*s), radiusCard, s).AlignItems(ui.Center).Children(func() {
+			ui.Row(c).Padding(4 * s).Gap(4 * s).Radius(radiusButton).Background(fieldColor).Children(func() {
 				for _, item := range []struct{ key, label, icon string }{
 					{"mods", t.ModsTabMods, "mods"},
 					{"resourcepack", t.ModsTabResourcePack, "layers"},
@@ -72,11 +72,15 @@ func (a *App) modPage(c *ui.Context) {
 						targetBg = panel
 						fg = accent
 					}
-					b := ui.ButtonBase(c.Key("addon-tab-" + tab.key)).Label(tab.label).Height(btnSm * s).PaddingX(16 * s).Gap(8 * s).Radius(radiusChip * s).AlignItems(ui.Center)
+					p := activePalette
+					b := ui.ButtonBase(c.Key("addon-tab-" + tab.key)).Label(tab.label).Height(btnSm * s).PaddingX(16 * s).Gap(8 * s).Radius(radiusButton).AlignItems(ui.Center).Cursor(ui.CursorPointer)
 					if sel {
-						b.Shadow(0, 2*s, 6*s, 0, ui.RGBA(15, 23, 42, .08))
+						b.Draw(func(pt *ui.Painter, rect ui.Rect) {
+							paintLiquidActivePill(pt, rect, radiusButton, p, 1, false)
+						})
+						targetBg = ui.Transparent
 					} else if b.Hovered() {
-						targetBg = ui.Hex("#dfe6f2")
+						targetBg = settingsGlassHoverBg(p)
 					}
 					b.Background(b.AnimateColor("bg", targetBg, fastAnim))
 					if b.Children(func() {
@@ -107,7 +111,7 @@ func (a *App) modPage(c *ui.Context) {
 	if r := a.root(); r != nil && r.Pack != nil && a.addonTab == "mods" {
 		card(c, "pack-audit", func() {
 			ui.Row(c).FillWidth().Gap(16 * s).AlignItems(ui.Center).Children(func() {
-				ui.Box(c).Size(42*s, 42*s).Radius(radiusControl * s).Background(accentSoft).Center().Shrink(0).Children(func() {
+				ui.Box(c).Size(42*s, 42*s).Radius(radiusControl).Background(accentSoft).Center().Shrink(0).Children(func() {
 					ui.Icon(c, icons["layers"]).Size(22*s, 22*s).TextColor(accent)
 				})
 				ui.Column(c).Grow(1).MinWidth(0).Gap(4 * s).Children(func() {
@@ -158,7 +162,7 @@ func (a *App) modPage(c *ui.Context) {
 			}
 		}
 		if len(a.assetPacks) > 0 {
-			glass(ui.Column(c.Key("pack-list")).FillWidth().Padding(8*s), radiusCard*s, s).Children(func() {
+			glass(ui.Column(c.Key("pack-list")).FillWidth().Padding(8*s), radiusCard, s).Children(func() {
 				for _, pack := range a.assetPacks {
 					p := pack
 					if a.modFilter != "" && !strings.Contains(strings.ToLower(p.Name+" "+p.File+" "+p.Description), strings.ToLower(a.modFilter)) {
@@ -184,16 +188,27 @@ func (a *App) modPage(c *ui.Context) {
 	}
 	shown := a.mods
 	if a.modFilter != "" {
-		shown = nil
-		q := strings.ToLower(a.modFilter)
-		for _, m := range a.mods {
-			if strings.Contains(strings.ToLower(m.Name+" "+m.File+" "+m.ModID), q) {
-				shown = append(shown, m)
+		var ptr *launcher.Mod
+		if len(a.mods) > 0 {
+			ptr = &a.mods[0]
+		}
+		fc := &a.modFilterCache
+		if fc.dataPtr == ptr && fc.dataLen == len(a.mods) && fc.query == a.modFilter {
+			shown = fc.shown
+		} else {
+			filtered := make([]launcher.Mod, 0, len(a.mods)/4+4)
+			q := strings.ToLower(a.modFilter)
+			for _, m := range a.mods {
+				if strings.Contains(strings.ToLower(m.Name+" "+m.File+" "+m.ModID), q) {
+					filtered = append(filtered, m)
+				}
 			}
+			*fc = cachedModFilter{dataPtr: ptr, dataLen: len(a.mods), query: a.modFilter, shown: filtered}
+			shown = filtered
 		}
 	}
 	first, last := modWindow(len(shown), 60*s, a.modListBounds, a.tabViewBounds)
-	list := glass(ui.Column(c.Key("mod-list")).FillWidth().Padding(8*s), radiusCard*s, s)
+	list := glass(ui.Column(c.Key("mod-list")).FillWidth().Padding(8*s), radiusCard, s)
 	a.modListBounds = list.LayoutBounds()
 	list.Children(func() {
 		if first > 0 {

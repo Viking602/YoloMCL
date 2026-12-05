@@ -174,7 +174,7 @@ func (s *Service) ensureHorizonBuild(ctx context.Context, buildID, releaseTag st
 	if !found {
 		if buildID != "" {
 			return HorizonRelease{}, "", horizonErr(
-				fmt.Sprintf("未在 GitHub 发布列表中找到 Horizon 版本 %s（Nightly 构建通常保留 7 天）", buildID),
+				fmt.Sprintf("未在 Horizon 官方发布列表中找到版本 %s（Nightly 构建通常保留 7 天）", buildID),
 				fmt.Sprintf("Horizon build %s was not found in published releases (Nightly builds are kept for 7 days)", buildID),
 			)
 		}

@@ -171,7 +171,7 @@ func (a *App) worldsView(c *ui.Context, r launcher.Instance) {
 		}
 	})
 	if running {
-		ui.Row(c.Key("worlds-running")).FillWidth().Height(36 * s).PaddingX(12 * s).Gap(8 * s).Radius(radiusControl * s).Background(warning.Alpha(.10)).AlignItems(ui.Center).Children(func() {
+		ui.Row(c.Key("worlds-running")).FillWidth().Height(36 * s).PaddingX(12 * s).Gap(8 * s).Radius(radiusControl).Background(warning.Alpha(.10)).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, icons["info"]).Size(14*s, 14*s).TextColor(warning).Shrink(0)
 			label(c, a.L("worlds_ui.game_running_backups_may_lag_restore_needs_the")).FontSize(typeFootnote * s).SingleLine().Grow(1).Basis(0).MinWidth(0)
 		})
@@ -196,9 +196,9 @@ func (a *App) worldCard(c *ui.Context, r launcher.Instance, w launcher.World, ru
 	open := a.wv.open == w.Dir
 	job := a.worldJob(w.Dir)
 	busy := a.worldBusy(w.Dir)
-	ui.Column(c.Key("world-"+w.Dir)).Label("存档 "+w.Name).FillWidth().Radius(radiusCard*s).Background(ui.RGBA(255, 255, 255, .76)).Border(1, glassEdge).Children(func() {
+	glass(ui.Column(c.Key("world-"+w.Dir)).Label("存档 "+w.Name).FillWidth().Clip(), radiusCard, s).Children(func() {
 		ui.Row(c).FillWidth().Height(76 * s).PaddingX(16 * s).Gap(16 * s).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(48*s, 48*s).Radius(radiusChip * s).Background(fieldColor).Center().Clip().Shrink(0).Children(func() {
+			ui.Box(c).Size(48*s, 48*s).Radius(radiusControl).Background(fieldColor).Center().Clip().Shrink(0).Children(func() {
 				var img ui.ImageSource
 				if w.HasIcon {
 					id, ver, dir := r.ID, r.SelectedVersion, w.Dir
@@ -306,7 +306,7 @@ func (a *App) worldBackupList(c *ui.Context, r launcher.Instance, w launcher.Wor
 		}
 		for _, b := range a.wv.backups {
 			b := b
-			ui.Row(c.Key("wb-" + b.File)).FillWidth().Height(40 * s).PaddingX(12 * s).Gap(12 * s).Radius(radiusChip * s).Background(raised).AlignItems(ui.Center).Children(func() {
+			ui.Row(c.Key("wb-" + b.File)).FillWidth().Height(40 * s).PaddingX(12 * s).Gap(12 * s).Radius(radiusControl).Background(raised).AlignItems(ui.Center).Children(func() {
 				ui.Icon(c, icons["doc"]).Size(13*s, 13*s).TextColor(muted).Shrink(0)
 				ui.Box(c).Width(150 * s).Shrink(0).Children(func() {
 					numText(c, b.Time.Local().Format("2006-01-02 15:04:05"), typeFootnote*s, ink)
