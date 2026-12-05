@@ -323,7 +323,7 @@ func (a *App) installLoaderDetailCard(c *ui.Context, curLoader string) {
 				ui.Icon(c, icons["info"]).Size(16*s, 16*s).TextColor(danger).Shrink(0)
 				bodyText(c, a.loaderError).FontSize(typeFootnote * s).TextColor(inkSecondary).Grow(1).MinWidth(0)
 				if button(c, "loader-retry", t.NoticeRetry, "refresh", false, a.loaderLoading) {
-					a.loadLoaderVersions()
+					a.requestLoaderVersions(true)
 				}
 			})
 		case len(a.loaders) == 0:
@@ -331,12 +331,16 @@ func (a *App) installLoaderDetailCard(c *ui.Context, curLoader string) {
 			if curLoader == "horizon" {
 				targetMC := a.horizonTargetMC
 				if targetMC == "" {
-					targetMC = "26.3"
+					lobeAlert(c, "info", a.L("horizon.compatibility_unknown"))
+					if button(c, "horizon-retry-metadata", t.NoticeRetry, "refresh", false, false) {
+						a.requestLoaderVersions(true)
+					}
+					return
 				}
 				ui.Row(c.Key("horizon-mc-mismatch")).FillWidth().Padding(10*s, 12*s).Gap(12*s).
 					Radius(radiusControl).Background(warning.Alpha(.09)).Border(1, warning.Alpha(.28)).AlignItems(ui.Center).Children(func() {
 					ui.Icon(c, icons["info"]).Size(15*s, 15*s).TextColor(warningInk).Shrink(0)
-					ui.Text(c, fmt.Sprintf(a.L("horizon.only_supports_mc"), targetMC)).FontSize(typeCallout * s).FontWeight(500).TextColor(ink).Grow(1).MinWidth(0)
+					ui.Text(c, fmt.Sprintf(a.L("horizon.latest_build_mc"), targetMC)).FontSize(typeCallout * s).FontWeight(500).TextColor(ink).Grow(1).MinWidth(0)
 					if a.form.Minecraft != targetMC && button(c, "horizon-switch-mc", fmt.Sprintf(a.L("horizon.switch_mc"), targetMC), "arrow", false, false) {
 						kindKey := "all"
 						for _, mv := range a.minecraftVersions {

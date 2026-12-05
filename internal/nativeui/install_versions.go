@@ -158,11 +158,16 @@ func (a *App) loadManifest() {
 }
 
 func (a *App) loadLoaderVersions() {
+	a.requestLoaderVersions(false)
+}
+
+func (a *App) requestLoaderVersions(refresh bool) {
 	a.loaderRevision++
 	revision := a.loaderRevision
 	a.loaders = nil
 	a.loaderError = ""
 	a.loaderLoading = false
+	a.horizonTargetMC = ""
 	a.form.LoaderVersion = ""
 	loader, mc := loaderKey(a.form.Loader), a.form.Minecraft
 	if loader == "vanilla" || mc == "" || a.service == nil {
@@ -172,19 +177,20 @@ func (a *App) loadLoaderVersions() {
 	go func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 30*time.Second)
 		defer cancel()
-		items, e := a.service.LoaderVersions(ctx, loader, mc)
+		var items []string
 		var horizonMC string
-		if loader == "horizon" && e == nil {
-			horizonMC = a.service.HorizonMinecraftVersion(ctx)
+		var e error
+		if loader == "horizon" {
+			items, horizonMC, e = a.service.HorizonLoaderVersions(ctx, mc, refresh)
+		} else {
+			items, e = a.service.LoaderVersions(ctx, loader, mc)
 		}
 		a.post(func() {
 			if revision != a.loaderRevision || a.dialog != "install" {
 				return
 			}
 			a.loaderLoading = false
-			if horizonMC != "" {
-				a.horizonTargetMC = horizonMC
-			}
+			a.horizonTargetMC = horizonMC
 			if e != nil {
 				a.loaderError = a.friendlyErr(e)
 				return

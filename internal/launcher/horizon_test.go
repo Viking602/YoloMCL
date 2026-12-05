@@ -937,6 +937,7 @@ func TestHorizonMirrorCatalogSignatureAndMerge(t *testing.T) {
 func TestHorizonEmptyMirrorFallsBackAndFiltersEachSDKGame(t *testing.T) {
 	var fallbackEmpty atomic.Bool
 	var olderSDKReady atomic.Bool
+	var newestSDKReady atomic.Bool
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/mirror":
@@ -951,6 +952,10 @@ func TestHorizonEmptyMirrorFallsBackAndFiltersEachSDKGame(t *testing.T) {
 				{"tag_name":"v1","assets":[{"name":"horizon-windows-x64.zip"},{"name":"sdk.json"}]}
 			]`)
 		case "/v2/sdk.json":
+			if !newestSDKReady.Load() {
+				http.NotFound(w, r)
+				return
+			}
 			fmt.Fprint(w, `{"build":{"game":"26.4"}}`)
 		case "/v1/sdk.json":
 			if !olderSDKReady.Load() {
@@ -973,6 +978,14 @@ func TestHorizonEmptyMirrorFallsBackAndFiltersEachSDKGame(t *testing.T) {
 	}
 	if ttl := time.Until(svc.horizonCache.expiresAt); ttl <= 0 || ttl > horizonIncompleteCacheTTL {
 		t.Fatalf("incomplete metadata has cache TTL %v", ttl)
+	}
+	if target := svc.HorizonMinecraftVersion(t.Context()); target != "" {
+		t.Fatalf("unknown SDK suggested Minecraft %s", target)
+	}
+	newestSDKReady.Store(true)
+	builds, latest, err := svc.HorizonLoaderVersions(t.Context(), "26.4", true)
+	if err != nil || latest != "26.4" || !slices.Equal(builds, []string{"v2"}) {
+		t.Fatalf("manual refresh returned builds %v, target %q, error %v", builds, latest, err)
 	}
 	olderSDKReady.Store(true)
 	svc.horizonCache.expiresAt = time.Now().Add(-time.Second)

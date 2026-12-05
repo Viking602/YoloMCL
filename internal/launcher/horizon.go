@@ -898,12 +898,28 @@ func (s *Service) fetchHorizonSDKGame(ctx context.Context, rel HorizonRelease) s
 	return strings.TrimSpace(sdk.Build.Game)
 }
 
-// HorizonMinecraftVersion returns the Minecraft version targeted by current Horizon releases.
+// HorizonMinecraftVersion returns the latest build's game version, or an empty
+// string when its metadata is unavailable.
 func (s *Service) HorizonMinecraftVersion(ctx context.Context) string {
-	if releases, err := s.horizonReleases(ctx, false); err == nil && len(releases) > 0 && releases[0].Minecraft != "" {
+	if releases, err := s.horizonReleases(ctx, false); err == nil && len(releases) > 0 {
 		return releases[0].Minecraft
 	}
-	return horizonDefaultMinecraft
+	return ""
+}
+
+// HorizonLoaderVersions derives both install choices from the same release list.
+func (s *Service) HorizonLoaderVersions(ctx context.Context, mc string, refresh bool) (builds []string, latestMC string, err error) {
+	releases, err := s.horizonReleases(ctx, refresh)
+	if err != nil {
+		return nil, "", err
+	}
+	builds = []string{}
+	for _, rel := range releases {
+		if mc == "" || rel.Minecraft == mc {
+			builds = append(builds, rel.BuildID)
+		}
+	}
+	return builds, releases[0].Minecraft, nil
 }
 
 func (s *Service) horizonSignedDigest(ctx context.Context, rel HorizonRelease) (string, error) {
