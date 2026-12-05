@@ -30,6 +30,7 @@ const (
 	horizonDefaultMinecraft      = "26.3"
 	horizonDefaultJavaMajor      = 25
 	horizonReleasesCacheTTL      = 5 * time.Minute
+	horizonIncompleteCacheTTL    = 30 * time.Second
 	horizonSumsFile              = "SHA256SUMS"
 	horizonSigFile               = "SHA256SUMS.sig"
 	horizonSigV2File             = "SHA256SUMS.v2.sig"
@@ -78,8 +79,8 @@ type HorizonRelease struct {
 }
 
 type horizonReleaseCache struct {
-	at       time.Time
-	releases []HorizonRelease
+	expiresAt time.Time
+	releases  []HorizonRelease
 }
 
 type horizonTestConfig struct {
@@ -367,6 +368,9 @@ func parseHorizonReleases(raw []horizonGitHubRelease, primaryAsset, fallbackAsse
 			HasSDKJSON:   hasSDK,
 			DownloadBase: downloadBase,
 		}
+		if hasSDK {
+			rel.Minecraft = "" // only this build's SDK can identify its game
+		}
 		// Prefer the canonical "nightly" tag when both "nightly" and "nightly-YYYY-MM-DD"
 		// point to the same build.
 		if prev, exists := byBuild[buildID]; exists {
@@ -569,6 +573,7 @@ func parseHorizonCatalogReleases(cat horizonMirrorCatalog, primaryAsset, fallbac
 			AssetSHA256:   strings.ToLower(picked.SHA256),
 		}
 		if sdkFile != nil {
+			rel.Minecraft = ""
 			rel.HasSDKJSON = true
 			rel.SDKURL = baseURL + "/" + sdkFile.Path
 			rel.SDKSHA256 = strings.ToLower(sdkFile.SHA256)
@@ -776,7 +781,7 @@ func (s *Service) horizonReleases(ctx context.Context, forceNetwork bool) ([]Hor
 	}
 	if !forceNetwork {
 		s.horizonMu.Lock()
-		if s.horizonCache != nil && time.Since(s.horizonCache.at) < horizonReleasesCacheTTL {
+		if s.horizonCache != nil && time.Now().Before(s.horizonCache.expiresAt) {
 			cached := slices.Clone(s.horizonCache.releases)
 			s.horizonMu.Unlock()
 			return cached, nil
@@ -827,8 +832,18 @@ func (s *Service) horizonReleases(ctx context.Context, forceNetwork bool) ([]Hor
 		return nil, horizonErr("未找到当前平台可用的 Horizon 发布版本", "No Horizon release available for this platform")
 	}
 	s.resolveHorizonSDKGames(ctx, releases)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	ttl := horizonReleasesCacheTTL
+	for _, rel := range releases {
+		if rel.HasSDKJSON && rel.Minecraft == "" {
+			ttl = horizonIncompleteCacheTTL
+			break
+		}
+	}
 	s.horizonMu.Lock()
-	s.horizonCache = &horizonReleaseCache{at: time.Now(), releases: slices.Clone(releases)}
+	s.horizonCache = &horizonReleaseCache{expiresAt: time.Now().Add(ttl), releases: slices.Clone(releases)}
 	s.horizonMu.Unlock()
 	return releases, nil
 }
@@ -885,13 +900,6 @@ func (s *Service) fetchHorizonSDKGame(ctx context.Context, rel HorizonRelease) s
 
 // HorizonMinecraftVersion returns the Minecraft version targeted by current Horizon releases.
 func (s *Service) HorizonMinecraftVersion(ctx context.Context) string {
-	s.horizonMu.Lock()
-	if s.horizonCache != nil && len(s.horizonCache.releases) > 0 && s.horizonCache.releases[0].Minecraft != "" {
-		mc := s.horizonCache.releases[0].Minecraft
-		s.horizonMu.Unlock()
-		return mc
-	}
-	s.horizonMu.Unlock()
 	if releases, err := s.horizonReleases(ctx, false); err == nil && len(releases) > 0 && releases[0].Minecraft != "" {
 		return releases[0].Minecraft
 	}

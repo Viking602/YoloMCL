@@ -936,6 +936,7 @@ func TestHorizonMirrorCatalogSignatureAndMerge(t *testing.T) {
 
 func TestHorizonEmptyMirrorFallsBackAndFiltersEachSDKGame(t *testing.T) {
 	var fallbackEmpty atomic.Bool
+	var olderSDKReady atomic.Bool
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/mirror":
@@ -952,6 +953,10 @@ func TestHorizonEmptyMirrorFallsBackAndFiltersEachSDKGame(t *testing.T) {
 		case "/v2/sdk.json":
 			fmt.Fprint(w, `{"build":{"game":"26.4"}}`)
 		case "/v1/sdk.json":
+			if !olderSDKReady.Load() {
+				http.Error(w, "not yet published", http.StatusNotFound)
+				return
+			}
 			fmt.Fprint(w, `{"build":{"game":"26.2"}}`)
 		default:
 			http.NotFound(w, r)
@@ -962,6 +967,15 @@ func TestHorizonEmptyMirrorFallsBackAndFiltersEachSDKGame(t *testing.T) {
 		apiURL: srv.URL + "/mirror", mirrorURL: srv.URL + "/github", downloadURL: srv.URL,
 		goos: "windows", goarch: "amd64",
 	}}
+	got, err := svc.LoaderVersions(t.Context(), "horizon", horizonDefaultMinecraft)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("unavailable SDK matched the default game: %v, %v", got, err)
+	}
+	if ttl := time.Until(svc.horizonCache.expiresAt); ttl <= 0 || ttl > horizonIncompleteCacheTTL {
+		t.Fatalf("incomplete metadata has cache TTL %v", ttl)
+	}
+	olderSDKReady.Store(true)
+	svc.horizonCache.expiresAt = time.Now().Add(-time.Second)
 	for game, want := range map[string]string{"26.4": "v2", "26.2": "v1"} {
 		got, err := svc.LoaderVersions(t.Context(), "horizon", game)
 		if err != nil || !slices.Equal(got, []string{want}) {
@@ -969,9 +983,9 @@ func TestHorizonEmptyMirrorFallsBackAndFiltersEachSDKGame(t *testing.T) {
 		}
 	}
 	fallbackEmpty.Store(true)
-	got, err := svc.HorizonReleases(t.Context(), true)
-	if err != nil || len(got) != 2 {
-		t.Fatalf("empty refresh lost previous builds: %v, %v", got, err)
+	cached, err := svc.HorizonReleases(t.Context(), true)
+	if err != nil || len(cached) != 2 {
+		t.Fatalf("empty refresh lost previous builds: %v, %v", cached, err)
 	}
 }
 
