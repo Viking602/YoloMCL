@@ -47,7 +47,6 @@ func (a *App) accountEntry(c *ui.Context) {
 		}
 		ui.Icon(c, icons["chevron-down"]).Label("账号菜单箭头").Size(12*s, 12*s).TextColor(p.TextMuted).Rotate(angle)
 	}).Clicked() {
-		a.quickAppearanceOpen = false
 		if len(a.snapshot.Accounts) == 0 {
 			a.openDialog("accountAdd")
 		} else {

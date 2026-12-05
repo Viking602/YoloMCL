@@ -85,7 +85,6 @@ func (a *App) textTab(
 	}).OnClick(func() {
 		// Commit navigation between passes: the highlight and the contents
 		// must agree in the first rendered frame after the click.
-		a.quickAppearanceOpen = false
 		a.goPage(it.page)
 	})
 	return b

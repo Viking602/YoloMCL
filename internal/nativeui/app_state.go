@@ -266,7 +266,6 @@ type App struct {
 	winFullScreen                bool
 	windowFocused                bool
 	windowStateInit              bool
-	quickAppearanceOpen          bool
 	glassSliderVal               float64
 	glassSliderDragging          bool
 	wallpaperBlurVal             float64

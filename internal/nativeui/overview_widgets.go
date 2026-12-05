@@ -6,9 +6,6 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// Overview cards use Lobe UI's crisp opaque white container over contentBackground.
-var overviewCardBackground = panel
-
 // ovRegion is a dashboard panel styled with Akivili's translucent optical silk glass.
 func ovRegion(c *ui.Context, key, title string, actions, fn func()) {
 	s := uiScale(c)

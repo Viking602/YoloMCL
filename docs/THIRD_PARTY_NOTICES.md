@@ -22,7 +22,7 @@
 - Fusion Pixel Font 12px, simplified Chinese: [TakWolf/fusion-pixel-font](https://github.com/TakWolf/fusion-pixel-font), 2026.10.16 release. The bundled `pixel.otf` is a modified subset named **MCL Pixel Brand**, containing only the `YoloMCL` wordmark and space; glyph outlines and advances are unchanged. Rebuild it with `go -C tools run ./cmd/subset-brand-font /absolute/path/to/upstream.otf` (see [developer tools](../tools/README.md)). It remains under SIL Open Font License 1.1; the license and incorporated font notices are included in `internal/nativeui/assets/OFL.txt` and `internal/nativeui/assets/LICENSES/`. User text uses the separate UI fonts, not this subset.
 - Modrinth official logomark: original SVG from [Modrinth's source](https://github.com/modrinth/code/blob/main/apps/frontend/src/assets/images/logo.svg). Its brand color variable is resolved to Modrinth green for native rendering. Logo and trademark rights remain with their owner.
 - CurseForge official anvil logomark: unmodified brand SVG from [Modrinth's external brand assets](https://github.com/modrinth/code/blob/main/apps/frontend/src/assets/images/external/curseforge.svg). Logo and trademark rights remain with their owner.
-- Navigation outline icons and landscape illustration are drawn directly by this application.
+- The navigation uses Kubai line icons. The landscape illustration is drawn directly by this application.
 
 ## Default player skins
 
@@ -82,3 +82,29 @@ Microsoft builds reuse the Microsoft four-square mark already used in account si
 - **Modified Version** (OFL §1): `head.unitsPerEm` changed 1000 → 1080 (glyphs render at 0.926× nominal size, to balance with the CJK fallback face) and the name table family renamed to "MCL JetBrains Mono". Outlines are unchanged. The original font declares no Reserved Font Name. The modified font remains under the SIL OFL 1.1.
 - Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono).
 - License: SIL Open Font License, Version 1.1 — full text in `internal/nativeui/assets/LICENSES/jetbrains-mono/OFL.txt`.
+
+## Kubai line icons
+
+The launcher embeds line icons from [Kubai Icons](https://icons.kubai.design/license/) under the following license.
+
+MIT License
+
+Copyright (c) 2026 Kubai087 and the Kubai Icons contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

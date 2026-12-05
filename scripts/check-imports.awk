@@ -3,7 +3,7 @@ function allowed(pkg, dep) {
   if (pkg ~ /^tools\//) return dep ~ /^tools\/internal\//
   if (pkg == ".") return dep == "internal/app"
   if (pkg == "internal/app") return dep ~ /^internal\/(buildinfo|launcher|nativeui)$/
-  if (pkg == "internal/nativeui") return dep == "cubiomes" || dep ~ /^internal\/(launcher|buildinfo|i18n|structure3d|worldgen)$/
+  if (pkg == "internal/nativeui") return dep == "cubiomes" || dep == "internal/nativeui/kubai" || dep ~ /^internal\/(launcher|buildinfo|i18n|structure3d|worldgen)$/
   if (pkg == "internal/launcher") return dep == "cubiomes" || dep == "cubiomes/modjar" || dep ~ /^internal\/(config|i18n|mcworld|structure3d|worldgen|launcher\/(memory|proctree|textenc|vault))$/
   if (pkg == "internal/mcworld") return dep == "internal/structure3d"
   if (pkg == "internal/structure3d") return dep == "internal/worldgen"
@@ -26,7 +26,7 @@ function inspect(line, name, first, group, dep) {
   if (pkg == "cubiomes" && group != 0) {
     print FILENAME ": cubiomes must depend only on the standard library" > "/dev/stderr"; failed = 1
   }
-  if ((name == "github.com/egoist/mygo" || index(name, "github.com/egoist/mygo/") == 1) && pkg !~ /^internal\/(app|nativeui)$/) {
+  if ((name == "github.com/egoist/mygo" || index(name, "github.com/egoist/mygo/") == 1) && pkg !~ /^internal\/(app|nativeui)$/ && !(pkg == "internal/nativeui/kubai" && name == "github.com/egoist/mygo/ui")) {
     print FILENAME ": UI dependency is not allowed here" > "/dev/stderr"; failed = 1
   }
   if ((name == "github.com/lobehub/lobe-mygo" || index(name, "github.com/lobehub/lobe-mygo/") == 1) && pkg != "internal/nativeui") {

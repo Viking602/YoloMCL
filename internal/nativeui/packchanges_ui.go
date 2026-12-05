@@ -14,8 +14,6 @@ import (
 var (
 	amberSoft = ui.Hex("#fff4e0")
 	amberLine = ui.Hex("#f5c46b")
-	slate     = ui.Hex("#5b6b80")
-	slateSoft = ui.Hex("#eef2f6")
 )
 
 const (

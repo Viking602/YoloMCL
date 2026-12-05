@@ -33,7 +33,7 @@ var (
 // hasModalCoveringTopbar prevents the invisible Win32 Snap-Layout HTMAXBUTTON overlay
 // from intercepting pointer hover/clicks while a modal overlay covers the workbench.
 func (a *App) hasModalCoveringTopbar() bool {
-	return a.dialogOpen || a.confirmation != nil || a.quickAppearanceOpen
+	return a.dialogOpen || a.confirmation != nil
 }
 
 func (a *App) triggerWindowMinimize() {

@@ -1,7 +1,6 @@
 package nativeui
 
 import (
-	"math"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -11,13 +10,7 @@ import (
 )
 
 const (
-	// Shared live shimmer rhythm (Akivili §7.3): 2400ms cycle, 30 FPS step cap.
-	liveShimmerPeriod = 2400 * time.Millisecond
-	liveShimmerSweep  = 0.62
-	liveShimmerFloor  = 0.55
-	liveShimmerHalf   = 0.42
-	liveShimmerFade   = 280 * time.Millisecond
-	liveShimmerStep   = 33 * time.Millisecond
+	liveShimmerStep = 33 * time.Millisecond
 
 	// Shared elastic selection capsule timings (Akivili §7.1).
 	elasticPillLeadDur       = 180 * time.Millisecond
@@ -30,17 +23,6 @@ const (
 	elasticPillKeyMidDur     = 160 * time.Millisecond
 	reduceMotionFadeDur      = 150 * time.Millisecond
 )
-
-func liveShimmerPhaseAt(now time.Time) float32 {
-	p := int64(liveShimmerPeriod)
-	ns := ((now.UnixNano() % p) + p) % p
-	return float32(ns) / float32(p)
-}
-
-func liveBreathAt(now time.Time) float32 {
-	ph := float64(liveShimmerPhaseAt(now))
-	return float32(0.62 + 0.38*(0.5+0.5*math.Cos(2*math.Pi*ph)))
-}
 
 // A clipped loading indicator must neither draw nor arm a timer. The scene's
 // broader culling bounds can include space for shadows just outside the clip.

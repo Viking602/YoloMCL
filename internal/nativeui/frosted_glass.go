@@ -5,8 +5,6 @@ import (
 
 	mygoglass "github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/ui"
-
-	"github.com/Viking602/YoloMCL/internal/nativeui/kubai"
 )
 
 func clampF32(v, lo, hi float32) float32 {
@@ -872,19 +870,6 @@ func nebulaToggleSwitch(c *ui.Context, p palette, key, label string, on *bool, d
 		paintSmoothSurface(pt, kr, knobD/2, knobCol, ui.Transparent, 0)
 	})
 	return btn
-}
-
-func nebulaCheckbox(c *ui.Context, p palette, checked bool) {
-	const checkboxRadius float32 = 4
-	box := ui.Box(c).Size(16, 16).Radius(checkboxRadius).Center().Shrink(0)
-	if checked {
-		box.Background(p.PrimaryFill)
-		box.Children(func() {
-			ui.Icon(c, kubai.Check()).FontSize(10).TextColor(p.PrimaryFg)
-		})
-	} else {
-		box.Background(settingsGlassControlBg(p, false)).Border(1.5, p.BorderStrong)
-	}
 }
 
 func settingsSliderPreview(c *ui.Context, p palette, key string, draw func(*ui.Painter, ui.Rect), content func()) {

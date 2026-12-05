@@ -41,10 +41,6 @@ var themePresets = []themePreset{
 	{ID: "graphite", Name: "Graphite", Swatch: "#2F2F2F"},
 }
 
-func isValidThemePreset(id string) bool {
-	return id == "graphite"
-}
-
 func normalizeThemePreset(id string) string {
 	return "graphite"
 }
@@ -233,36 +229,34 @@ var (
 	activePalette = resolvePalette("graphite", false, ui.Preferences{})
 	lobeLight     = lobeTokensPtr(activePalette)
 
-	bg            ui.Color
-	panel         ui.Color
-	raised        ui.Color
-	line          ui.Color
-	lineStrong    ui.Color
-	glassEdge     ui.Color
-	ink           ui.Color
-	inkSecondary  ui.Color
-	muted         ui.Color
-	lobePrimary   ui.Color
-	accent        ui.Color
-	accentIndigo  = ui.Hex("#4A59C4")
-	accentViolet  = ui.Hex("#8B5CF6")
-	accentSoft    ui.Color
-	blue          ui.Color
-	danger        ui.Color
-	dangerSoft    ui.Color
-	fieldColor    ui.Color
-	fieldHover    ui.Color
-	selectedColor ui.Color
-	success       ui.Color
-	successInk    ui.Color
-	successSoft   ui.Color
-	warning       ui.Color
-	warningInk    ui.Color
-	theme         *ui.Theme
-	fastAnim      = motionFast
+	bg           ui.Color
+	panel        ui.Color
+	raised       ui.Color
+	line         ui.Color
+	lineStrong   ui.Color
+	glassEdge    ui.Color
+	ink          ui.Color
+	inkSecondary ui.Color
+	muted        ui.Color
+	lobePrimary  ui.Color
+	accent       ui.Color
+	accentIndigo = ui.Hex("#4A59C4")
+	accentViolet = ui.Hex("#8B5CF6")
+	accentSoft   ui.Color
+	blue         ui.Color
+	danger       ui.Color
+	dangerSoft   ui.Color
+	fieldColor   ui.Color
+	fieldHover   ui.Color
+	success      ui.Color
+	successInk   ui.Color
+	successSoft  ui.Color
+	warning      ui.Color
+	warningInk   ui.Color
+	theme        *ui.Theme
+	fastAnim     = motionFast
 
-	chromeBg          ui.Color
-	contentBackground ui.Color
+	chromeBg ui.Color
 )
 
 func init() {
@@ -314,7 +308,6 @@ func syncLegacyTokens(p palette, tk *ltheme.Tokens) {
 	if p.Dark {
 		fieldColor = p.Surface
 	}
-	selectedColor = p.SidebarRowSelected
 	success = p.Success
 	successInk = p.Success
 	successSoft = p.SuccessSurface
@@ -333,8 +326,6 @@ func syncLegacyTokens(p palette, tk *ltheme.Tokens) {
 	}
 	tagNeutral = p.TextMuted
 	chromeBg = p.Canvas
-	contentBackground = p.Canvas
-	overviewCardBackground = p.SurfaceRaised
 	syncButtonMaterials(p)
 }
 
@@ -364,38 +355,6 @@ func textSelectionColor(p palette) ui.Color {
 		return ui.RGBA(96, 165, 250, 0.32)
 	default:
 		return ui.RGBA(59, 130, 246, 0.24)
-	}
-}
-
-func themeScrollbarStyle(p palette) ui.ScrollbarStyle {
-	var thumb, hover, active ui.Color
-	switch {
-	case p.Dark:
-		thumb = ui.RGBA(255, 255, 255, 0.18)
-		hover = ui.RGBA(255, 255, 255, 0.34)
-		active = ui.RGBA(255, 255, 255, 0.52)
-	case p.Mono:
-		thumb = ui.RGBA(32, 32, 36, 0.22)
-		hover = ui.RGBA(32, 32, 36, 0.40)
-		active = ui.RGBA(32, 32, 36, 0.58)
-	case p.Spring:
-		thumb = ui.RGBA(48, 43, 36, 0.20)
-		hover = ui.RGBA(48, 43, 36, 0.38)
-		active = ui.RGBA(48, 43, 36, 0.56)
-	default:
-		thumb = ui.RGBA(34, 28, 66, 0.18)
-		hover = ui.RGBA(34, 28, 66, 0.36)
-		active = ui.RGBA(34, 28, 66, 0.54)
-	}
-	return ui.ScrollbarStyle{
-		TrackWidth: scrollbarTrackWidth,
-		ThumbWidth: scrollbarThumbWidth,
-		Radius:     scrollbarThumbWidth / 2,
-		MinLength:  28,
-		Track:      ui.Transparent,
-		Thumb:      thumb,
-		Hover:      hover,
-		Active:     active,
 	}
 }
 
@@ -1066,11 +1025,6 @@ func drawAtelierIslandBgWithBypass(pt *ui.Painter, r ui.Rect, p palette, radius 
 		}, radius)
 	}
 	paintLiquidGlassBevel(pt, r, radius, p, false)
-}
-
-// tintGradient is a subtle two-tone fill for square badges or icon tiles.
-func tintGradient(from, to ui.Color) ui.LinearGradient {
-	return ui.LinearGradient{From: from, To: to, Angle: 135}
 }
 
 // glass styles elevated cards using zero-split Graphite optical silk glass

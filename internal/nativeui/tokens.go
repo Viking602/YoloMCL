@@ -1,7 +1,5 @@
 package nativeui
 
-import "github.com/egoist/mygo/ui"
-
 // Design tokens shared by every screen. Spacing and type scale from the
 // 1536×1024 reference canvas via uiScale, while corner radii follow Akivili's
 // fixed 4-tier DIP ladder (14 / 12 / 8 / 6, floor 4) so shells, cards,
@@ -43,12 +41,6 @@ const (
 	previewPad       float32 = 8   // preview frame: radiusShell - 8 = radiusBadge (6)
 	radiusPill       float32 = 999 // full-round pill / circle; renderer clamps to H/2
 	radiusButton     float32 = radiusPill
-
-	// Scrollbar geometry tokens synced with Akivili.
-	scrollbarThumbWidth    float32 = 4
-	scrollbarTrackWidth    float32 = 8
-	scrollbarGutter        float32 = 12
-	scrollbarCompactGutter float32 = 10
 
 	// Type scale: crisp desktop hierarchy that leaves room around controls.
 	typeHero     float32 = 26
@@ -112,10 +104,6 @@ func iconRadius(size, s float32) float32 {
 	default:
 		return radiusCard
 	}
-}
-
-func elevate2(e ui.Element, s float32) ui.Element {
-	return e.Shadow(0, 2*s, 8*s, 0, ui.RGBA(15, 23, 42, .06))
 }
 
 // Button size tokens (unscaled px; multiply by uiScale). Heights sit on the

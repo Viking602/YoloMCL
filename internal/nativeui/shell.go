@@ -49,7 +49,7 @@ func (a *App) View(c *ui.Context) {
 	rootCol.Children(func() {
 		a.renderWorkbenchBackdrop(c, p, winW, winH)
 		shellWrap := ui.Column(c.Key("atelier-shell-root")).Fill().MinWidth(0).MinHeight(0)
-		if a.themeWave.active && !a.dialogOpen && a.confirmation == nil && !a.quickAppearanceOpen {
+		if a.themeWave.active && !a.dialogOpen && a.confirmation == nil {
 			// During the 380ms circular theme reveal wave, cache the static foreground shell
 			// into a single GPU bitmap so every wave frame composites in 2 draw calls
 			// (backdrop wave shader + foreground shell). Released automatically at rest.
@@ -211,7 +211,6 @@ func (a *App) windowBar(c *ui.Context) {
 				}
 
 				if iconOnlyButtonActive(c, "title-settings", "settings", t.NavSettings, 28, a.page == "settings", false) {
-					a.quickAppearanceOpen = false
 					if a.page == "settings" {
 						prev := a.prevPage
 						if prev == "" || prev == "settings" {
@@ -254,16 +253,6 @@ func brandMark(c *ui.Context, size float32) {
 		return
 	}
 	ui.Image(c, bmp).Size(size, size).Fit(ui.Contain).Label("YoloMCL").Shrink(0)
-}
-
-// navTones gives each destination its own squircle accent pair.
-var navTones = map[string][2]ui.Color{
-	"home":     {ui.Hex("#24B3A2"), ui.Hex("#3B91CC")},
-	"mods":     {ui.Hex("#ff9f0a"), ui.Hex("#ff6b3d")},
-	"discover": {ui.Hex("#30b0c7"), ui.Hex("#24B3A2")},
-	"wardrobe": {ui.Hex("#ff375f"), ui.Hex("#8B5CF6")},
-	"tasks":    {ui.Hex("#16A34A"), ui.Hex("#24B3A2")},
-	"settings": {ui.Hex("#8e8e93"), ui.Hex("#5b5b66")},
 }
 
 // A separate back control keeps navigation distinct from the settings title.
@@ -349,26 +338,4 @@ func atelierStageIsland(c *ui.Context, key, ariaLabel string, body func()) ui.El
 		inner.Children(body)
 	})
 	return host
-}
-
-// contentPanel styles an inset content surface using pure white Liquid Glass island tokens.
-func contentPanel(e ui.Element, s float32) ui.Element {
-	p := activePalette
-	chrome := resolveAtelierChrome(p)
-	return e.Radius(radiusShell).Border(shellBorderInset, chrome.IslandBorder).Clip().
-		Shadow(0, 4, 16, 0, chrome.IslandShadow).
-		Draw(func(pt *ui.Painter, r ui.Rect) {
-			inner := ui.Rect{
-				X: r.X + shellBorderInset,
-				Y: r.Y + shellBorderInset,
-				W: max(0, r.W-2*shellBorderInset),
-				H: max(0, r.H-2*shellBorderInset),
-			}
-			drawAtelierIslandBgWithBypass(pt, inner, p, radiusShellInner, false)
-		})
-}
-
-// fullContentPanel styles a full-width floating stage surface.
-func fullContentPanel(e ui.Element, s float32) ui.Element {
-	return contentPanel(e, s)
 }
